@@ -80,7 +80,7 @@ Login URL: ${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/sign-in
 ⚠️  IMPORTANT: Delete this file after saving the credentials securely!
 `;
 
-    fs.writeFileSync(credentialsFile, credentials);
+    fs.writeFileSync(credentialsFile, credentials, { mode: 0o600 });
     console.log(`📄 Credentials saved to: ${credentialsFile}`);
     console.log('   (Remember to delete this file after saving the credentials!)\n');
 
