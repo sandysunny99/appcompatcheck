@@ -88,7 +88,7 @@ Login URL: ${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/sign-in
 ⚠️  IMPORTANT: Delete this file after saving the credentials securely!
 `;
 
-    fs.writeFileSync(path.join(process.cwd(), credentialsFile), credentials);
+    fs.writeFileSync(path.join(process.cwd(), credentialsFile), credentials, { mode: 0o600 });
     console.log(`📄 Credentials saved to: ${credentialsFile}`);
     console.log('   (Remember to delete this file after saving the credentials!)\n');
 
