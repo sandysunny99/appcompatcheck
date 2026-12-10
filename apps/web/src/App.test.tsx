@@ -14,6 +14,7 @@ import { CommandPalette } from './components/CommandPalette';
 import { GatewayCheck } from './components/GatewayCheck';
 import { toColumns, summarize } from './lib/chartData';
 import { fireEvent } from '@testing-library/react';
+import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 
 afterEach(() => {
   cleanup();
@@ -354,5 +355,45 @@ describe('views with no collected data', () => {
     expect(fieldValue(false)).toBe('No');
     expect(fieldValue(0)).toBe('0');
     expect(fieldLabel('memory_rss_bytes')).toBe('Memory RSS bytes');
+  });
+});
+
+describe('knowledge network', () => {
+  const win = { snapshot_id: 1, source: 'cim', platform: 'win32', collected_at: 0, last_seen_at: 0, missing: [] };
+  const service = (name: string, depends_on: string[]) => ({
+    name,
+    display_name: null,
+    status: 'running',
+    start_type: 'automatic',
+    executable: null,
+    depends_on,
+  });
+
+  it('shows recorded relations as a table when WebGL is unavailable', async () => {
+    const source = fakeSource({
+      services: () => Promise.resolve({ data: [service('Alpha', ['Beta']), service('Beta', [])], provenance: win }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <KnowledgeNetwork />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText('DependOnService of Alpha (registry)')).toBeTruthy();
+    expect(screen.getByText(/WebGL is not available/)).toBeTruthy();
+  });
+
+  it('leaves out inventory that was not collected on Windows', async () => {
+    const source = fakeSource({
+      services: () =>
+        Promise.resolve({ data: [service('Alpha', ['Beta'])], provenance: { ...win, platform: 'linux' } }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <KnowledgeNetwork />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText(/No relations to show/)).toBeTruthy();
+    expect(screen.getByText(/No Windows inventory for services/)).toBeTruthy();
+    expect(screen.queryByText(/DependOnService/)).toBeNull();
   });
 });

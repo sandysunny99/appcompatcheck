@@ -26,3 +26,6 @@
   through uv.
 - Legacy secrets remain in git history until the owner rotates them (history
   rewrite not approved).
+- **The 3D Knowledge network** loads a 412 kB (gzipped) chunk the first time
+  it opens. Its frame rate on real hardware has not been measured. The 3D
+  view needs a mouse or touch; keyboard users use the relations table.

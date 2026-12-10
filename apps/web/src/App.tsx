@@ -12,6 +12,7 @@ import { Overview } from './views/Overview';
 import { Applications, Drivers, KernelDrivers, Processes, Services } from './views/Inventory';
 import { Changes, Compatibility, Events } from './views/Investigate';
 import { Settings } from './views/Settings';
+import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 
 const TOKEN_KEY = 'appcompat.token';
 
@@ -169,6 +170,7 @@ export function App() {
                 {route === 'incidents' && <Events />}
                 {route === 'changes' && <Changes />}
                 {route === 'compatibility' && <Compatibility />}
+                {route === 'network' && <KnowledgeNetwork />}
                 {route === 'settings' && <Settings onDisconnect={disconnect} />}
               </main>
               <Inspector />

@@ -23,6 +23,7 @@ export const NAV = [
       ['incidents', 'Incidents'],
       ['changes', 'Recent changes'],
       ['compatibility', 'Compatibility'],
+      ['network', 'Knowledge network'],
     ],
   },
   { group: 'System', items: [['settings', 'Privacy & settings']] },
