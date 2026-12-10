@@ -37,7 +37,7 @@ The 3D packages are loaded only on the Knowledge network page.
 pytest (MIT), HTTPX (BSD-3-Clause), Ruff (MIT), mypy (MIT), types-psutil
 (Apache-2.0), Vite (MIT), @vitejs/plugin-react (MIT), Vitest (MIT),
 TypeScript (Apache-2.0), ESLint (MIT), typescript-eslint (MIT),
-eslint-plugin-react-hooks (MIT), Testing Library (MIT), jsdom (MIT).
+eslint-plugin-react-hooks (MIT), Testing Library (MIT), jsdom (MIT), @types/three (MIT).
 CI also runs actionlint (MIT), zizmor (MIT), Gitleaks (MIT),
 OSV-Scanner (Apache-2.0), Semgrep (LGPL-2.1) and CodeQL (GitHub terms) as
 external tools; none are bundled.

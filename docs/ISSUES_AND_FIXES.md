@@ -103,3 +103,9 @@ inventory is copied into this repository.
   - The gateway reports `api_level` in `/api/status`. The dashboard warns when the running collector is older than the dashboard files.
 - **Tests:** a new CI step on the Windows runner starts the collector, waits for `/api/health`, stops it, and fails if any `appcompat` process or listener on 8765 remains. Plus the web test "warns when the running collector is older than the dashboard".
 
+
+## ISS-15: dashboard pages were sent without a caching rule
+- **Found while:** diagnosing a dashboard on the owner's laptop that still showed the previous build after PR 13. The same page appeared in a private window, so the browser cache was not the cause there. That case is tracked separately.
+- **Root cause of this issue:** the gateway sent `index.html` without a `Cache-Control` header. Browsers may then reuse a stored copy without asking the server, which can show an old build after an update.
+- **Fix:** `index.html` and other non-API pages are sent with `Cache-Control: no-cache`, so the browser checks for a new version on every load. Files under `/assets/` are named by content hash, so they get `max-age=31536000, immutable`. API responses stay `no-store`.
+- **Tests:** `test_dashboard_shell_is_revalidated_and_assets_are_immutable`.

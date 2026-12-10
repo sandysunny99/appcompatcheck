@@ -13,6 +13,7 @@ import { Applications, Drivers, KernelDrivers, Processes, Services } from './vie
 import { Changes, Compatibility, Events } from './views/Investigate';
 import { Settings } from './views/Settings';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
+import { EndpointTwin } from './views/EndpointTwin';
 
 const TOKEN_KEY = 'appcompat.token';
 
@@ -162,6 +163,7 @@ export function App() {
                 <GatewayCheck />
                 {route === 'command-center' && <CommandCenter />}
                 {route === 'overview' && <Overview />}
+                {route === 'twin' && <EndpointTwin />}
                 {route === 'apps' && <Applications />}
                 {route === 'processes' && <Processes />}
                 {route === 'services' && <Services />}

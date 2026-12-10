@@ -1,9 +1,42 @@
 # 3D visualization architecture
 
-The dashboard has one 3D view so far: the **Knowledge network** page
-(Investigate group). It shows relations the collector recorded, in 3D when the
-browser has WebGL and as a table otherwise. The 3D Endpoint Twin from the 3.0
-spec is not built yet.
+The dashboard has two 3D views. Both show only stored Windows data, and both
+have a table with the same data under the canvas:
+
+- **Endpoint twin** (Overview group): this computer as stacked layers.
+- **Knowledge network** (Investigate group): relations the collector recorded.
+
+## Endpoint twin
+
+`apps/web/src/lib/twin.ts` (`buildTwin`) turns the latest snapshots into five
+layers, from the bottom up:
+
+| Layer | Blocks | Source |
+| --- | --- | --- |
+| Hardware | Processor (logical cores), memory (GiB), each disk (GiB, review at 90% used or more), each graphics adapter | `system_profile` |
+| Windows | Edition and build; incidents in the last 7 days (shown only once the event log has been collected) | `system_profile`, `events` |
+| Drivers | Devices with a driver, devices without one (review), kernel drivers, known-issue matches | `drivers`, `kernel_drivers`, compatibility |
+| Services | Running, stopped, starting, stopping or paused; known-issue matches | `services`, compatibility |
+| Applications | Installed for all users, for this user, Store packages; known-issue matches | `installed_apps`, compatibility |
+
+- **Sizes:** a block's width follows the square root of its amount, so a
+  group of 300 does not hide a group of 3. The table shows the exact amount
+  and its unit.
+- **States:** a layer with no Windows snapshot is drawn as an empty outline
+  ("Not collected"). A layer whose latest collection failed has a red outline,
+  and the table gives the reason. Nothing is estimated to fill a gap.
+- **Platform:** when the collector runs on Linux or macOS, the page says so and
+  draws nothing.
+- **Rendering:** `components/Twin3D.tsx` uses three.js directly with
+  `OrbitControls`. It renders only when the view changes (drag, zoom,
+  selection or resize). There is no animation loop, so the page uses no GPU
+  time while it is idle, and nothing moves for reduced-motion users. Layer
+  names are React text placed over the canvas.
+- **Interaction:** clicking a block, or its name in the table, opens the
+  inspector with the layer, amount, detail, collector sources and the page
+  that holds the evidence.
+
+## Knowledge network
 
 ## What the graph contains
 
@@ -34,10 +67,21 @@ Rules for the graph:
 - **Library:** `react-force-graph-3d` 1.29.3 (MIT), which uses
   `3d-force-graph`, `three` 0.187 and `d3-force-3d`. See
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-- **Lazy loading:** `components/Graph3D.tsx` is loaded with `React.lazy` only
-  when the page opens with 3D on. It builds to a separate chunk of 1.53 MB
-  (412 kB gzipped), measured with `npm run build` on 2026-12-10. The main
-  bundle does not grow.
+- **Lazy loading:** `Graph3D.tsx` and `Twin3D.tsx` are loaded with
+  `React.lazy` only when their page opens with 3D on. Sizes from
+  `npm run build` on 2026-12-10:
+
+  | Chunk | Size | Gzipped | Loaded by |
+  | --- | --- | --- | --- |
+  | `three` (three.js core and orbit controls) | 608 kB | 149 kB | both 3D views |
+  | `Graph3D` (force-graph stack, including the WebGPU build it imports) | 927 kB | 265 kB | Knowledge network |
+  | `Twin3D` | 4 kB | 2 kB | Endpoint twin |
+  | `index` (the shell and every other page) | 290 kB | 88 kB | always |
+
+  `vite.config.ts` puts three.js core in its own chunk and sets the size
+  warning to 1,000 kB for these two chunks. Splitting the force-graph stack
+  into smaller chunks broke its class order at run time, so it is one
+  chunk.
 - **Copies:** the force engine writes positions into the objects it gets, so
   it receives copies. The graph model stays immutable.
 - **Labels:** the canvas shows no HTML tooltips. The hovered node's name is
@@ -71,13 +115,19 @@ with their evidence (up to 40, then a count). The 3D view is pointer-only
 
 ## Verification
 
+- Vitest: `twin.test.ts` checks the layers, units, that data from another
+  platform is never used, failing layers, incidents only after the event log
+  was collected, and block widths. `App.test.tsx` checks the twin's
+  non-Windows message and its table fallback.
 - Vitest: `knowledgeGraph.test.ts` checks that edges come only from recorded
   data, that unknown dependencies become declared nodes, that layers apply,
   and that findings become edges. `App.test.tsx` checks the table fallback
   and that non-Windows inventory is left out.
-- On 2026-12-10 the view was rendered in headless Chromium (SwiftShader WebGL)
-  with a synthetic fixture of 40 services and 25 drivers. Default, selected
-  and reduced-motion states all rendered with no console errors. The fixture
-  lived only in a scratch script and is not in the repository.
+- On 2026-12-10 both views were rendered in headless Chromium (SwiftShader
+  WebGL) with synthetic fixtures that lived only in a scratch script, never in
+  the repository. The Knowledge network had 40 services and 25 drivers, and
+  its default, selected and reduced-motion states all rendered. The Endpoint
+  twin had five layers, and its default and selected states rendered. Neither
+  logged a console error.
 - **Not measured:** frame rate and GPU or CPU load on real hardware. No FPS
   figure is claimed.

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,6 +37,21 @@ def test_api_requires_token(client: TestClient) -> None:
     assert ok.status_code == 200
     assert ok.headers["cache-control"] == "no-store"
     assert ok.json()["api_level"] >= 3
+
+
+def test_dashboard_shell_is_revalidated_and_assets_are_immutable(
+    paths: Paths, store: Store, settings: Settings, tmp_path: Path
+) -> None:
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<!doctype html><title>t</title>")
+    (dist / "assets" / "index-abc123.js").write_text("export {};")
+    app = create_app(paths=paths, settings=settings, token=TOKEN, store=store, web_dist=dist)
+    web = TestClient(app, base_url=BASE)
+    assert web.get("/").headers["cache-control"] == "no-cache"
+    assert web.get("/assets/index-abc123.js").headers["cache-control"] == (
+        "public, max-age=31536000, immutable"
+    )
 
 
 def test_dns_rebinding_host_refused(client: TestClient) -> None:
