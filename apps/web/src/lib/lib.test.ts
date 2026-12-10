@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSseChunk } from './sse';
-import { formatAge, formatBytes, formatPercent, formatRate, platformLabel } from './format';
+import { formatAge, formatBytes, formatEventSubject, formatPercent, formatRate, groupEvents, platformLabel } from './format';
 
 describe('parseSseChunk', () => {
   it('parses complete events and keeps the partial remainder', () => {
@@ -26,5 +26,25 @@ describe('format', () => {
     expect(formatAge(100, 130)).toBe('30s ago');
     expect(formatAge(null)).toBe('never');
     expect(platformLabel('win32')).toBe('Windows');
+  });
+});
+
+describe('events', () => {
+  it('adds the hexadecimal form of 32-bit status codes only', () => {
+    expect(formatEventSubject('3221225659')).toBe('3221225659 (0xC00000BB)');
+    expect(formatEventSubject('1234567890')).toBe('1234567890');
+    expect(formatEventSubject('svchost.exe')).toBe('svchost.exe');
+  });
+
+  it('groups events by provider and ID, most frequent first', () => {
+    const groups = groupEvents([
+      { provider: 'HAL', event_id: 20, category: 'system_error', time_created: 1 },
+      { provider: 'HAL', event_id: 20, category: 'system_error', time_created: 5 },
+      { provider: 'NDIS', event_id: 10317, category: 'system_error', time_created: 3 },
+    ]);
+    expect(groups.map((g) => [g.provider, g.count, g.last])).toEqual([
+      ['HAL', 2, 5],
+      ['NDIS', 1, 3],
+    ]);
   });
 });

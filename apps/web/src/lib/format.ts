@@ -38,3 +38,42 @@ export function platformLabel(platform: string): string {
   if (platform === 'linux') return 'Linux';
   return platform;
 }
+
+/**
+ * Event Log "subject" values are often a 32-bit status code written in
+ * decimal (for example 3221225659). Show the hexadecimal form next to it,
+ * which is how such codes are documented. Other values are returned as-is.
+ */
+export function formatEventSubject(subject: string): string {
+  if (!/^\d{10}$/.test(subject)) return subject;
+  const value = Number(subject);
+  if (value < 0x80000000 || value > 0xffffffff) return subject;
+  return `${subject} (0x${value.toString(16).toUpperCase().padStart(8, '0')})`;
+}
+
+export interface EventGroup {
+  key: string;
+  provider: string;
+  event_id: number;
+  category: string;
+  count: number;
+  last: number;
+}
+
+/** Count events by provider and event ID, most frequent first. */
+export function groupEvents(
+  events: readonly { provider: string; event_id: number; category: string; time_created: number }[],
+): EventGroup[] {
+  const groups = new Map<string, EventGroup>();
+  for (const e of events) {
+    const key = `${e.provider}|${String(e.event_id)}`;
+    const group = groups.get(key);
+    if (group) {
+      group.count += 1;
+      group.last = Math.max(group.last, e.time_created);
+    } else {
+      groups.set(key, { key, provider: e.provider, event_id: e.event_id, category: e.category, count: 1, last: e.time_created });
+    }
+  }
+  return [...groups.values()].sort((a, b) => b.count - a.count || b.last - a.last);
+}

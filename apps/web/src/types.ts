@@ -97,6 +97,8 @@ export interface InstalledApp {
   name: string;
   version: string | null;
   publisher: string | null;
+  /** Readable publisher for Store (appx) packages, whose `publisher` is a certificate subject. */
+  publisher_name?: string | null;
   install_date?: string | null;
 }
 
