@@ -17,14 +17,14 @@ from fastapi.staticfiles import StaticFiles
 from appcompat import __version__
 from appcompat.collector.runner import Collector
 from appcompat.config import Paths, Settings
-from appcompat.engine.compatibility.service import compatibility_report
+from appcompat.engine.compatibility.service import compatibility_report, preupdate_report
 from appcompat.engine.diff import COMPARABLE_KINDS, diff_snapshots, partial_sources
 from appcompat.gateway.security import LocalTrustMiddleware, allowed_hosts, allowed_origins
 from appcompat.storage.store import Store
 
 # Raised whenever the dashboard starts using a new endpoint, so a dashboard
 # served by an older, still-running gateway can say so instead of failing.
-API_LEVEL = 3
+API_LEVEL = 4
 
 SNAPSHOT_KINDS = ("system_profile", "processes", "installed_apps", "drivers", "kernel_drivers", "services")
 STREAM_POLL_SECONDS = 1.0
@@ -206,6 +206,13 @@ def create_app(
     @app.get("/api/compatibility")
     def compatibility() -> dict[str, Any]:
         return {"data": compatibility_report(store, paths.data_dir / "rules", bundled=settings.bundled_rules)}
+
+    @app.get("/api/compatibility/preupdate")
+    def preupdate(build: Annotated[str, Query(pattern=r"^\d{5}(\.\d{1,6})?$")]) -> dict[str, Any]:
+        # Read-only: evaluates the loaded rules at a proposed build. Nothing is installed or changed.
+        return {
+            "data": preupdate_report(store, paths.data_dir / "rules", build, bundled=settings.bundled_rules)
+        }
 
     @app.get("/api/audit")
     def audit(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict[str, Any]:

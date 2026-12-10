@@ -3,7 +3,7 @@ import { Empty, ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
 import { formatEventSubject, formatTime } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
-import type { CoverageRow, Finding, RuleSummary } from '../types';
+import type { CoverageRow, Finding, PreUpdateReport, RuleSummary } from '../types';
 
 /** Display a scalar field from inventory data; anything else shows as empty. */
 function text(value: unknown): string {
@@ -29,7 +29,10 @@ export function Events() {
   const summary = useAsync(() => source.eventSummary(days, category || undefined), [source, days, category]);
   return (
     <>
-      <PageHeader title="Incidents" subtitle="Crashes, hangs and system errors from the Windows Event Log (messages are redacted)." />
+      <PageHeader
+        title="Incidents"
+        subtitle="Crashes, hangs and system errors from the Windows Event Log (messages are redacted)."
+      />
       <div className="filters">
         <label>
           Period{' '}
@@ -64,7 +67,9 @@ export function Events() {
       </div>
       <ErrorBox error={events.error ?? summary.error} />
       <Loading show={events.loading && !events.data} />
-      {events.data?.length === 0 ? <Empty>No stored events match. On non-Windows hosts the event log is not collected.</Empty> : null}
+      {events.data?.length === 0 ? (
+        <Empty>No stored events match. On non-Windows hosts the event log is not collected.</Empty>
+      ) : null}
       {summary.data && summary.data.total > 0 ? (
         <section className="panel">
           <h3>Most frequent</h3>
@@ -145,7 +150,10 @@ export function Changes() {
   );
   return (
     <>
-      <PageHeader title="Recent changes" subtitle="Differences between the two most recent distinct inventory snapshots." />
+      <PageHeader
+        title="Recent changes"
+        subtitle="Differences between the two most recent distinct inventory snapshots."
+      />
       <div className="filters">
         {KINDS.map(([value, label]) => (
           <button
@@ -164,8 +172,8 @@ export function Changes() {
       {history.data && snaps.length === 0 ? <Empty>No inventory of this kind has been collected yet.</Empty> : null}
       {snaps.length === 1 && after ? (
         <Empty>
-          No change observed. The inventory ({after.item_count} items) was first recorded {formatTime(after.collected_at)} and
-          was last checked {formatTime(after.last_seen_at)} with identical content.
+          No change observed. The inventory ({after.item_count} items) was first recorded{' '}
+          {formatTime(after.collected_at)} and was last checked {formatTime(after.last_seen_at)} with identical content.
         </Empty>
       ) : null}
       {snaps.length < 2 ? null : diff.data ? (
@@ -177,17 +185,30 @@ export function Changes() {
           </p>
           {diff.data.skipped_sources?.length ? (
             <p className="muted">
-              Not compared because collection failed in one of the two inventories: {diff.data.skipped_sources.join(', ')}.
+              Not compared because collection failed in one of the two inventories:{' '}
+              {diff.data.skipped_sources.join(', ')}.
             </p>
           ) : null}
           <div className="grid three">
             <div className="panel">
               <h2>Added ({diff.data.added.length})</h2>
-              <ul>{diff.data.added.map((i, n) => <li key={n}>{text(i.name ?? i.device)} {text(i.version)}</li>)}</ul>
+              <ul>
+                {diff.data.added.map((i, n) => (
+                  <li key={n}>
+                    {text(i.name ?? i.device)} {text(i.version)}
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="panel">
               <h2>Removed ({diff.data.removed.length})</h2>
-              <ul>{diff.data.removed.map((i, n) => <li key={n}>{text(i.name ?? i.device)} {text(i.version)}</li>)}</ul>
+              <ul>
+                {diff.data.removed.map((i, n) => (
+                  <li key={n}>
+                    {text(i.name ?? i.device)} {text(i.version)}
+                  </li>
+                ))}
+              </ul>
             </div>
             <div className="panel">
               <h2>Changed ({diff.data.changed.length})</h2>
@@ -274,9 +295,7 @@ function FindingTable({ rows }: { rows: Finding[] }) {
               {f.title}
               {f.recommendation ? <div className="muted">{f.recommendation}</div> : null}
               {f.conditions_not_checked.length > 0 ? (
-                <div className="muted">
-                  Not checked by AppCompatCheck: {f.conditions_not_checked.join('; ')}
-                </div>
+                <div className="muted">Not checked by AppCompatCheck: {f.conditions_not_checked.join('; ')}</div>
               ) : null}
             </td>
             <td>{text(f.item.display_name ?? f.item.name ?? f.item.device)}</td>
@@ -347,7 +366,8 @@ export function Compatibility() {
             <section>
               <h2 className="section-title">Needs review</h2>
               <p className="muted">
-                The item matched a rule&apos;s name, but its version could not be read, so it was not counted as a match.
+                The item matched a rule&apos;s name, but its version could not be read, so it was not counted as a
+                match.
               </p>
               <FindingTable rows={data.needs_review} />
             </section>
@@ -416,6 +436,158 @@ export function Compatibility() {
               </table>
             </details>
           ) : null}
+        </>
+      ) : null}
+    </>
+  );
+}
+
+const BUILD_PATTERN = /^\d{5}(\.\d{1,6})?$/;
+
+const APPLICABILITY_SHORT: Record<RuleSummary['applicability'], string> = {
+  applies: 'Applies',
+  not_applicable: 'Does not apply',
+  build_unknown: 'Needs the full build',
+  not_collected: 'Inventory not collected',
+};
+
+/** Read-only: what the loaded rules say at a proposed Windows build. Nothing is installed or changed. */
+export function PreUpdate() {
+  const source = useSource();
+  const current = useAsync(() => source.compatibility(), [source]);
+  const [build, setBuild] = useState('');
+  const [result, setResult] = useState<PreUpdateReport | null>(null);
+  const [error, setError] = useState<Error | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const valid = BUILD_PATTERN.test(build.trim());
+  const now =
+    current.data?.windows_full_build ?? (current.data?.windows_build ? String(current.data.windows_build) : null);
+
+  const check = async () => {
+    if (!valid) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      setResult(await source.preUpdate(build.trim()));
+    } catch (e) {
+      setResult(null);
+      setError(e instanceof Error ? e : new Error(String(e)));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const proposedLabel = result ? (result.proposed.windows_full_build ?? String(result.proposed.windows_build)) : '';
+  const changed = result
+    ? result.rules.filter(
+        (r) => r.current_applicability !== r.proposed_applicability || r.current_findings !== r.proposed_findings,
+      )
+    : [];
+
+  return (
+    <>
+      <PageHeader
+        title="Pre-update check"
+        subtitle="What the loaded known-issue rules would say about this computer at another Windows build, using the inventory as last collected. Read-only: nothing is downloaded, installed or changed."
+      />
+      <ErrorBox error={current.error ?? error} />
+      <form
+        className="filters"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void check();
+        }}
+      >
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label="Proposed Windows build"
+          placeholder="Build, e.g. 26300.10248"
+          value={build}
+          onChange={(e) => {
+            setBuild(e.target.value);
+          }}
+        />
+        <button type="submit" disabled={!valid || busy}>
+          {busy ? 'Checking…' : 'Check'}
+        </button>
+        <span className="muted">
+          {now ? `This computer: build ${now}.` : 'The current build has not been collected on Windows.'} Use the build
+          and revision (for example 26300.10248); without the revision, rules that need it are not assessed.
+        </span>
+      </form>
+      {build && !valid ? (
+        <p className="muted">Use five digits, optionally followed by a dot and the revision.</p>
+      ) : null}
+      <Loading show={busy} />
+      {result ? (
+        <>
+          <div className="notice">{result.limits}</div>
+          <p>
+            At build <span className="mono">{proposedLabel}</span>: {result.proposed.outcome_text}
+          </p>
+          <section>
+            <h2 className="section-title">New at {proposedLabel}</h2>
+            {result.new_findings.length > 0 ? (
+              <FindingTable rows={result.new_findings} />
+            ) : (
+              <Empty>
+                No rule would match anything new at this build. This is not evidence that the update is safe.
+              </Empty>
+            )}
+          </section>
+          {result.cleared_findings.length > 0 ? (
+            <section>
+              <h2 className="section-title">Would no longer match</h2>
+              <p className="muted">These match today; the rule does not cover the proposed build.</p>
+              <FindingTable rows={result.cleared_findings} />
+            </section>
+          ) : null}
+          {result.needs_review.length > 0 ? (
+            <section>
+              <h2 className="section-title">Needs review at {proposedLabel}</h2>
+              <FindingTable rows={result.needs_review} />
+            </section>
+          ) : null}
+          <section>
+            <h2 className="section-title">Rules ({result.rules_loaded} loaded)</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Rule</th>
+                  <th>Inventory</th>
+                  <th>Now{now ? ` (${now})` : ''}</th>
+                  <th>At {proposedLabel}</th>
+                  <th>Source</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.rules.map((r) => (
+                  <tr key={r.id} className={changed.includes(r) ? 'row-changed' : undefined}>
+                    <td>
+                      {r.title}
+                      <div className="muted mono">{r.id}</div>
+                    </td>
+                    <td>{TARGET_LABEL[r.target] ?? r.target}</td>
+                    <td>
+                      {r.current_applicability ? APPLICABILITY_SHORT[r.current_applicability] : '—'}
+                      {r.current_findings > 0 ? `, ${String(r.current_findings)} match` : ''}
+                    </td>
+                    <td>
+                      {APPLICABILITY_SHORT[r.proposed_applicability]}
+                      {r.proposed_findings > 0 ? `, ${String(r.proposed_findings)} match` : ''}
+                      {r.proposed_needs_review > 0 ? `, ${String(r.proposed_needs_review)} to review` : ''}
+                    </td>
+                    <td>
+                      <a href={r.reference} target="_blank" rel="noreferrer noopener">
+                        Reference
+                      </a>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
         </>
       ) : null}
     </>

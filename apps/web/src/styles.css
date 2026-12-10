@@ -101,6 +101,7 @@ button:hover, button.active { border-color: var(--accent); }
 .empty, .notice, .error { border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
 .empty { border: 1px dashed var(--line); color: var(--muted); }
 .notice { border: 1px solid var(--warn); background: rgba(217, 165, 33, 0.08); }
+.row-changed td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .error { border: 1px solid var(--danger); background: rgba(229, 83, 75, 0.1); }
 
 .live { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); }

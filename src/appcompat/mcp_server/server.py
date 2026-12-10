@@ -16,7 +16,7 @@ from pydantic import Field
 
 from appcompat import __version__
 from appcompat.config import Paths, load_settings
-from appcompat.engine.compatibility.service import compatibility_report
+from appcompat.engine.compatibility.service import compatibility_report, preupdate_report
 from appcompat.engine.diff import diff_snapshots, partial_sources
 from appcompat.storage.store import Store
 
@@ -218,6 +218,24 @@ def build_server(store: Store, paths: Paths) -> MCPServer:
         report = compatibility_report(store, paths.data_dir / "rules", bundled=bundled)
         report["findings"] = report["findings"][:MAX_ITEMS]
         report["needs_review"] = report["needs_review"][:MAX_ITEMS]
+        return report
+
+    @server.tool(annotations=READ_ONLY)
+    def check_windows_update(
+        build: Annotated[str, Field(pattern=r"^\d{5}(\.\d{1,6})?$")],
+    ) -> dict[str, Any]:
+        """Read-only pre-update check: what the loaded known-issue rules say about this
+        computer's last collected inventory at a proposed Windows build (e.g. "26300.10248"),
+        compared with the current build. Installs and changes nothing. No finding is not
+        evidence that the update is safe; read "limits"."""
+        audit("check_windows_update", build=build)
+        try:
+            bundled = load_settings(paths).bundled_rules
+        except (OSError, ValueError):
+            bundled = True
+        report = preupdate_report(store, paths.data_dir / "rules", build, bundled=bundled)
+        for key in ("new_findings", "cleared_findings", "findings", "needs_review"):
+            report[key] = report[key][:MAX_ITEMS]
         return report
 
     return server

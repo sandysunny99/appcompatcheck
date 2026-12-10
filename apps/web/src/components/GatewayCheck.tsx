@@ -2,7 +2,7 @@ import { useSource } from '../lib/context';
 import { useAsync } from '../lib/useAsync';
 
 /** The newest gateway endpoint this dashboard calls (gateway/app.py API_LEVEL). */
-export const REQUIRED_API_LEVEL = 3;
+export const REQUIRED_API_LEVEL = 4;
 
 /** Warns when the dashboard files are newer than the collector process serving them,
  * which happens when the code is updated but the collector is not restarted. */

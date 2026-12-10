@@ -13,7 +13,12 @@ from appcompat.engine.compatibility.rules import (
     evaluate_condition,
     validate_conditions,
 )
-from appcompat.engine.compatibility.service import compatibility_report, load_rules
+from appcompat.engine.compatibility.service import (
+    compatibility_report,
+    load_rules,
+    parse_proposed_build,
+    preupdate_report,
+)
 from appcompat.engine.compatibility.versions import VersionRangeError, satisfies, validate_spec
 from appcompat.engine.diff import diff_snapshots
 from appcompat.storage.store import Store
@@ -295,3 +300,76 @@ def test_bundled_rules_on_a_synthetic_windows_endpoint(tmp_path: Path, store: St
     applicability = {r["id"]: r["applicability"] for r in report["rules"]}
     assert applicability["msrh.sql-linked-server-25h2"] == "not_applicable"
     assert applicability["msrh.inpoutx64-games"] == "not_applicable"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("26300", (26300, None)),
+        ("26300.10248", (26300, "26300.10248")),
+        (" 26200.0099 ", (26200, "26200.99")),
+    ],
+)
+def test_parse_proposed_build(text: str, expected: tuple[int, str | None]) -> None:
+    assert parse_proposed_build(text) == expected
+
+
+@pytest.mark.parametrize("text", ["", "26H2", "10.0.26300", "263000", "26300.", "26300.1.2", "26300;rm"])
+def test_parse_proposed_build_rejects_anything_else(text: str) -> None:
+    with pytest.raises(ValueError, match="Windows build"):
+        parse_proposed_build(text)
+
+
+def _sql_endpoint(store: Store, full_build: str) -> None:
+    _profile(store, full_build)
+    store.save_snapshot(
+        "services", [{"name": "MSSQL$EXAMPLE"}], platform="win32", source="t", collected_at=1.0
+    )
+
+
+def test_preupdate_shows_findings_a_proposed_build_would_add_or_clear(tmp_path: Path, store: Store) -> None:
+    # The bundled SQL rule covers 26300.9711 up to (not including) 26300.10248.
+    _sql_endpoint(store, "26300.9000")
+    report = preupdate_report(store, tmp_path / "none", "26300.9800")
+    assert report["current"] == {
+        "windows_build": 26300,
+        "windows_full_build": "26300.9000",
+        "outcome": "no_match",
+    }
+    assert report["proposed"]["windows_full_build"] == "26300.9800"
+    assert [f["rule_id"] for f in report["new_findings"]] == ["msrh.sql-linked-server-26h2"]
+    assert report["cleared_findings"] == []
+    rule = next(r for r in report["rules"] if r["id"] == "msrh.sql-linked-server-26h2")
+    assert (rule["current_applicability"], rule["proposed_applicability"]) == ("not_applicable", "applies")
+    assert "not evidence that the update is safe" in report["limits"]
+
+    store.save_snapshot(
+        "system_profile",
+        {"os": {"windows": {"build": 26300, "full_build": "26300.9800"}}},
+        platform="win32",
+        source="test",
+        collected_at=2.0,
+    )
+    later = preupdate_report(store, tmp_path / "none", "26300.10248")
+    assert [f["rule_id"] for f in later["cleared_findings"]] == ["msrh.sql-linked-server-26h2"]
+    assert later["new_findings"] == []
+    assert later["proposed"]["outcome"] == "no_match"
+    assert "not evidence of compatibility" in later["proposed"]["outcome_text"]
+
+
+def test_preupdate_without_revision_does_not_guess(tmp_path: Path, store: Store) -> None:
+    _sql_endpoint(store, "26300.9000")
+    report = preupdate_report(store, tmp_path / "none", "26300")
+    rule = next(r for r in report["rules"] if r["id"] == "msrh.sql-linked-server-26h2")
+    assert rule["proposed_applicability"] == "build_unknown"
+    assert report["new_findings"] == []
+
+
+def test_preupdate_never_assesses_non_windows_inventory(tmp_path: Path, store: Store) -> None:
+    _profile(store, "26300.9000", platform="linux")
+    store.save_snapshot(
+        "services", [{"name": "MSSQL$EXAMPLE"}], platform="linux", source="t", collected_at=1.0
+    )
+    report = preupdate_report(store, tmp_path / "none", "26300.9800")
+    assert report["findings"] == []
+    assert report["proposed"]["outcome"] == "not_assessed"

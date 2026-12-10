@@ -3,10 +3,11 @@ import type {
   CompatibilityReport,
   Driver,
   EventSummary,
+  InstalledApp,
   KernelDriver,
   MetricHistory,
-  InstalledApp,
   MetricSample,
+  PreUpdateReport,
   ProcessRow,
   Service,
   Snapshot,
@@ -38,6 +39,8 @@ export interface DataSource {
   snapshotHistory(kind: string): Promise<SnapshotMeta[]>;
   compare(kind: string, before: number, after: number): Promise<SnapshotDiff>;
   compatibility(): Promise<CompatibilityReport>;
+  /** Read-only: the loaded rules at a proposed Windows build such as "26300.10248". */
+  preUpdate(build: string): Promise<PreUpdateReport>;
   audit(): Promise<AuditEntry[]>;
 }
 

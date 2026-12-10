@@ -10,7 +10,7 @@ import { DEFAULT_ROUTE, NAV, ROUTES, routeFromHash, type Route } from './lib/nav
 import { CommandCenter } from './views/CommandCenter';
 import { Overview } from './views/Overview';
 import { Applications, Drivers, KernelDrivers, Processes, Services } from './views/Inventory';
-import { Changes, Compatibility, Events } from './views/Investigate';
+import { Changes, Compatibility, Events, PreUpdate } from './views/Investigate';
 import { Settings } from './views/Settings';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 import { EndpointTwin } from './views/EndpointTwin';
@@ -172,6 +172,7 @@ export function App() {
                 {route === 'incidents' && <Events />}
                 {route === 'changes' && <Changes />}
                 {route === 'compatibility' && <Compatibility />}
+                {route === 'preupdate' && <PreUpdate />}
                 {route === 'network' && <KnowledgeNetwork />}
                 {route === 'settings' && <Settings onDisconnect={disconnect} />}
               </main>

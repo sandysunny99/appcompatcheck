@@ -41,7 +41,8 @@
     { "name": "get_recent_crashes", "description": "Application crash and hang events" },
     { "name": "get_system_events", "description": "Stored Windows events by category" },
     { "name": "compare_endpoint_snapshots", "description": "What changed between two inventory snapshots" },
-    { "name": "get_compatibility_findings", "description": "Findings from the user's own compatibility rules" }
+    { "name": "get_compatibility_findings", "description": "Findings from the user's own compatibility rules" },
+    { "name": "check_windows_update", "description": "Read-only pre-update check of the rules at a proposed Windows build" }
   ],
   "compatibility": {
     "platforms": ["win32", "darwin", "linux"],

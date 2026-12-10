@@ -7,6 +7,7 @@ import type {
   EventSummary,
   MetricHistory,
   MetricSample,
+  PreUpdateReport,
   SnapshotDiff,
   SnapshotMeta,
   SystemEvent,
@@ -70,6 +71,8 @@ export class LocalApiSource implements DataSource {
       .data;
 
   compatibility = async () => (await this.get<{ data: CompatibilityReport }>('/api/compatibility')).data;
+  preUpdate = async (build: string) =>
+    (await this.get<{ data: PreUpdateReport }>(`/api/compatibility/preupdate?build=${encodeURIComponent(build)}`)).data;
   audit = async () => (await this.get<{ data: AuditEntry[] }>('/api/audit')).data;
 
   async streamMetrics(onSample: (sample: MetricSample) => void, signal: AbortSignal): Promise<void> {

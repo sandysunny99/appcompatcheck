@@ -24,6 +24,7 @@ export const NAV = [
       ['incidents', 'Incidents'],
       ['changes', 'Recent changes'],
       ['compatibility', 'Compatibility'],
+      ['preupdate', 'Pre-update check'],
       ['network', 'Knowledge network'],
     ],
   },

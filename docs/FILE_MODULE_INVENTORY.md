@@ -16,7 +16,7 @@ flowchart LR
   RULES[rules/*.json + user rules] --> ENG
   DB & ENG --> GW[gateway/app.py<br/>FastAPI + SSE]
   SEC[gateway/security.py<br/>token, Host, Origin, CSP] --> GW
-  DB & ENG --> MCP[mcp_server/server.py<br/>12 read-only tools]
+  DB & ENG --> MCP[mcp_server/server.py<br/>13 read-only tools]
   GW -->|/api, /api/metrics/stream| WEB[apps/web<br/>React dashboard]
   MCP -->|stdio| CLAUDE[Claude Desktop]
 ```
@@ -50,7 +50,7 @@ flowchart LR
 | `engine/diff.py` | 83 | Snapshot diff by stable keys; skips failed sources | gateway, mcp | `test_gateway.py` |
 | `gateway/app.py` | 225 | REST, SSE and static dashboard | cli | `test_gateway.py` |
 | `gateway/security.py` | 111 | Loopback trust middleware, security and cache headers | app | `test_gateway.py` |
-| `mcp_server/server.py` | 232 | 12 read-only, size-limited, audit-logged tools | cli `mcp` | `test_mcp.py` |
+| `mcp_server/server.py` | 232 | 13 read-only, size-limited, audit-logged tools | cli `mcp` | `test_mcp.py` |
 | `rules/microsoft-release-health.json` | — | 4 cited rules, verified 2026-12-10 | service | `test_rules.py` |
 
 ## Dashboard `apps/web/src`

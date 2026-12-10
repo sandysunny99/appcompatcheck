@@ -34,3 +34,6 @@
 - **The twin's hardware view is conceptual.** Part positions and shapes are a
   fixed layout, not the real board, and it shows no temperatures, fan speeds
   or health values because the collector does not read them.
+- **The pre-update check only re-reads the rules at another build.** It uses
+  the inventory as last collected and cannot see what an update would add or
+  remove, so "nothing new matches" does not mean the update is safe.
