@@ -6,6 +6,9 @@ import { fakeSource } from './test/fakeSource';
 import { Overview } from './views/Overview';
 import { Applications, KernelDrivers } from './views/Inventory';
 import { Compatibility } from './views/Investigate';
+import { CommandCenter } from './views/CommandCenter';
+import { CommandPalette } from './components/CommandPalette';
+import { fireEvent } from '@testing-library/react';
 
 afterEach(() => {
   cleanup();
@@ -42,7 +45,14 @@ describe('views with no collected data', () => {
             boot_time: 0,
             disks: [],
           },
-          provenance: { snapshot_id: 1, source: 'psutil', platform: 'linux', collected_at: 0, last_seen_at: 0, missing: [] },
+          provenance: {
+            snapshot_id: 1,
+            source: 'psutil',
+            platform: 'linux',
+            collected_at: 0,
+            last_seen_at: 0,
+            missing: [],
+          },
         }),
     });
     render(
@@ -141,5 +151,57 @@ describe('views with no collected data', () => {
       </DataSourceContext.Provider>,
     );
     expect(await screen.findByText(/No kernel driver inventory collected yet/)).toBeTruthy();
+  });
+
+  it('command palette filters pages and goes to the chosen one with the keyboard', () => {
+    const went: string[] = [];
+    let closed = false;
+    render(
+      <CommandPalette
+        onClose={() => {
+          closed = true;
+        }}
+        onGo={(id) => went.push(id)}
+      />,
+    );
+    const input = screen.getByRole('combobox');
+    fireEvent.change(input, { target: { value: 'kernel' } });
+    expect(screen.getAllByRole('option').map((o) => o.textContent)).toEqual(['Kernel driversEndpoint']);
+    fireEvent.keyDown(input, { key: 'Enter' });
+    expect(went).toEqual(['kernel-drivers']);
+    expect(closed).toBe(true);
+  });
+
+  it('command center never presents a non-Windows host as the Windows endpoint', async () => {
+    render(
+      <DataSourceContext.Provider
+        value={fakeSource({
+          system: () =>
+            Promise.resolve({
+              data: {
+                platform: 'linux',
+                hostname: 'dev',
+                os: { system: 'Linux', release: '6.0', version: '', architecture: 'x86_64' },
+                cpu: { model: null, physical_cores: null, logical_cores: null, max_mhz: null },
+                memory: { total_bytes: 1, swap_total_bytes: 0 },
+                boot_time: 0,
+                disks: [],
+              },
+              provenance: {
+                snapshot_id: 1,
+                collected_at: 0,
+                last_seen_at: 0,
+                platform: 'linux',
+                source: 'test',
+                missing: [],
+              },
+            }),
+        })}
+      >
+        <CommandCenter />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText(/nothing here\s+is Windows endpoint data/)).toBeTruthy();
+    expect(await screen.findByText('Linux 6.0')).toBeTruthy();
   });
 });

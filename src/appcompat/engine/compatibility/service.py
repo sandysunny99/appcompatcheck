@@ -20,6 +20,9 @@ WINDOWS_PLATFORM = "win32"
 
 OUTCOMES = {
     "no_rules": "No rules are loaded, so nothing was assessed.",
+    "not_assessed": (
+        "Nothing was assessed: no inventory that the loaded rules target has been collected on Windows yet."
+    ),
     "match": "One or more known issues in the loaded rules match this computer.",
     "needs_review": "A rule's identity matched, but a version needed to decide could not be read.",
     "no_match": (
@@ -173,6 +176,8 @@ def compatibility_report(store: Store, rules_dir: Path, *, bundled: bool = True)
 
     if not rules:
         outcome = "no_rules"
+    elif not any(row["state"] == "assessed" for row in coverage):
+        outcome = "not_assessed"
     elif findings:
         outcome = "match"
     elif needs_review:

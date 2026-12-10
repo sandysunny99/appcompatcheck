@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
+import { CommandPalette } from './components/CommandPalette';
+import { StatusBar } from './components/StatusBar';
 import { LocalApiSource } from './adapters/localApi';
 import { DataSourceContext } from './lib/context';
+import { DEFAULT_ROUTE, NAV, ROUTES, routeFromHash, type Route } from './lib/nav';
+import { CommandCenter } from './views/CommandCenter';
 import { Overview } from './views/Overview';
 import { Applications, Drivers, KernelDrivers, Processes, Services } from './views/Inventory';
 import { Changes, Compatibility, Events } from './views/Investigate';
@@ -8,30 +12,19 @@ import { Settings } from './views/Settings';
 
 const TOKEN_KEY = 'appcompat.token';
 
-const NAV = [
-  { group: 'Overview', items: [['overview', 'Live system']] },
-  { group: 'Endpoint', items: [['apps', 'Applications'], ['processes', 'Processes'], ['services', 'Services'], ['drivers', 'Drivers'], ['kernel-drivers', 'Kernel drivers']] },
-  { group: 'Investigate', items: [['incidents', 'Incidents'], ['changes', 'Recent changes'], ['compatibility', 'Compatibility']] },
-  { group: 'System', items: [['settings', 'Privacy & settings']] },
-] as const;
-
-type Route = (typeof NAV)[number]['items'][number][0];
-const ROUTES = new Set<string>(NAV.flatMap((g) => g.items.map(([id]) => id)));
-
 /** Take a token handed over in the URL fragment (never sent to the server), keep it for this tab only. */
 export function readTokenFromLocation(): string | null {
   const match = /(?:^#|&)token=([A-Za-z0-9_-]{32,})/.exec(window.location.hash);
   if (match?.[1]) {
     sessionStorage.setItem(TOKEN_KEY, match[1]);
-    window.history.replaceState(null, '', `${window.location.pathname}#/overview`);
+    window.history.replaceState(null, '', `${window.location.pathname}#/${DEFAULT_ROUTE}`);
     return match[1];
   }
   return sessionStorage.getItem(TOKEN_KEY);
 }
 
 function currentRoute(): Route {
-  const id = window.location.hash.replace(/^#\/?/, '');
-  return (ROUTES.has(id) ? id : 'overview') as Route;
+  return routeFromHash(window.location.hash);
 }
 
 function Connect({ onToken }: { onToken: (token: string) => void }) {
@@ -57,7 +50,8 @@ function Connect({ onToken }: { onToken: (token: string) => void }) {
           }}
         />
         <p className="muted">
-          Run <code>appcompat token</code> in a terminal on this computer and paste the value. It is kept for this tab only.
+          Run <code>appcompat token</code> in a terminal on this computer and paste the value. It is kept for this tab
+          only.
         </p>
         <button type="submit">Connect</button>
       </form>
@@ -68,7 +62,21 @@ function Connect({ onToken }: { onToken: (token: string) => void }) {
 export function App() {
   const [token, setToken] = useState<string | null>(() => readTokenFromLocation());
   const [route, setRoute] = useState<Route>(currentRoute);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const source = useMemo(() => (token ? new LocalApiSource(token) : null), [token]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+    };
+  }, []);
 
   useEffect(() => {
     const onHash = () => {
@@ -90,6 +98,8 @@ export function App() {
       />
     );
   }
+
+  const here = ROUTES.find((r) => r.id === route);
 
   const disconnect = () => {
     sessionStorage.removeItem(TOKEN_KEY);
@@ -115,19 +125,47 @@ export function App() {
             </div>
           ))}
         </nav>
-        <main className="content">
-          {route === 'overview' && <Overview />}
-          {route === 'apps' && <Applications />}
-          {route === 'processes' && <Processes />}
-          {route === 'services' && <Services />}
-          {route === 'drivers' && <Drivers />}
-          {route === 'kernel-drivers' && <KernelDrivers />}
-          {route === 'incidents' && <Events />}
-          {route === 'changes' && <Changes />}
-          {route === 'compatibility' && <Compatibility />}
-          {route === 'settings' && <Settings onDisconnect={disconnect} />}
-        </main>
+        <div className="main-col">
+          <header className="topbar">
+            <div className="crumbs">
+              {here?.group} / <strong>{here?.label}</strong>
+            </div>
+            <button
+              type="button"
+              className="palette-button"
+              onClick={() => {
+                setPaletteOpen(true);
+              }}
+            >
+              Go to page… <kbd>Ctrl K</kbd>
+            </button>
+          </header>
+          <main className="content">
+            {route === 'command-center' && <CommandCenter />}
+            {route === 'overview' && <Overview />}
+            {route === 'apps' && <Applications />}
+            {route === 'processes' && <Processes />}
+            {route === 'services' && <Services />}
+            {route === 'drivers' && <Drivers />}
+            {route === 'kernel-drivers' && <KernelDrivers />}
+            {route === 'incidents' && <Events />}
+            {route === 'changes' && <Changes />}
+            {route === 'compatibility' && <Compatibility />}
+            {route === 'settings' && <Settings onDisconnect={disconnect} />}
+          </main>
+        </div>
+        <StatusBar />
       </div>
+      {paletteOpen ? (
+        <CommandPalette
+          onClose={() => {
+            setPaletteOpen(false);
+          }}
+          onGo={(id) => {
+            window.location.hash = `#/${id}`;
+          }}
+        />
+      ) : null}
     </DataSourceContext.Provider>
   );
 }

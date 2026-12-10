@@ -269,6 +269,7 @@ def test_non_windows_inventory_is_not_assessed(tmp_path: Path, store: Store) -> 
     assert report["findings"] == []
     assert report["sources"]["services"]["assessed"] is False
     assert {r["applicability"] for r in report["rules"]} == {"build_unknown"}
+    assert report["outcome"] == "not_assessed"
 
 
 def test_bundled_rules_on_a_synthetic_windows_endpoint(tmp_path: Path, store: Store) -> None:

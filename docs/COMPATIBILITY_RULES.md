@@ -21,6 +21,7 @@ so neither can silently replace the other.
 | Match | Every condition of a rule held for an item on a build the rule covers. |
 | Needs review | The item matched the rule's identity, but a version needed to decide could not be read. Not counted as a match. |
 | No matching known issue in the currently loaded knowledge base | No rule matched. This is **not** evidence that the computer is compatible: the rules cover a handful of published issues. |
+| Nothing assessed | Rules are loaded, but none of the inventories they target has been collected on Windows yet. |
 | Not assessed | Per inventory and per rule: the inventory was not collected on Windows, no rules target it, the Windows build is unknown, or the build is outside the rule. |
 
 The Compatibility page and the MCP tool `get_compatibility_findings` show

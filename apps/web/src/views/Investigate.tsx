@@ -122,6 +122,7 @@ export function Events() {
 const KINDS = [
   ['installed_apps', 'Applications'],
   ['drivers', 'Drivers'],
+  ['kernel_drivers', 'Kernel drivers'],
   ['services', 'Services'],
 ] as const;
 
