@@ -1,10 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { forceX, forceY, forceZ } from 'd3-force-3d';
 import ForceGraph3D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-3d';
-import { KIND_STYLE, SELECTED_COLOR, type GraphLink, type GraphNode, type KnowledgeGraph } from '../lib/knowledgeGraph';
+import {
+  KIND_STYLE,
+  kindAnchor,
+  SELECTED_COLOR,
+  type GraphLink,
+  type GraphNode,
+  type KnowledgeGraph,
+} from '../lib/knowledgeGraph';
 
 const CENTRE_PULL = 0.06;
-const EMPTY = { nodes: [], links: [] };
+/** Pull towards a kind's anchor when grouped by type: strong enough to form groups, weak enough to keep links readable. */
+const GROUP_PULL = 0.12;
+/** Camera moves (500–800 ms, docs/MOTION_STORYBOARD.md). */
+const CAMERA_MS = 650;
+const FOCUS_DISTANCE = 200;
+const DIM = '#2d3339';
+
+export const linkKey = (source: string, target: string, relation: string) => `${source}|${target}|${relation}`;
 
 type Node = NodeObject<GraphNode>;
 type Link = LinkObject<GraphNode, GraphLink>;
@@ -23,6 +37,8 @@ export default function Graph3D({
   onSelect,
   onHover,
   reducedMotion,
+  groupByKind,
+  path,
   height = 560,
 }: {
   graph: KnowledgeGraph;
@@ -30,6 +46,10 @@ export default function Graph3D({
   onSelect: (id: string | null) => void;
   onHover: (node: GraphNode | null) => void;
   reducedMotion: boolean;
+  /** Gather each kind of node around its own anchor (layout only; no nodes or relations are added). */
+  groupByKind: boolean;
+  /** A path to highlight: its node ids and link keys (see linkKey). */
+  path: { nodes: ReadonlySet<string>; links: ReadonlySet<string> } | null;
   height?: number;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -49,33 +69,55 @@ export default function Graph3D({
     };
   }, []);
 
-  // The engine writes positions into the objects it is given, so it gets copies.
+  // A weak pull towards the centre keeps small unconnected groups near the main
+  // one. Without it they drift far out and the first view frames mostly empty
+  // space. Grouped by type, each kind is pulled towards its own anchor instead.
+  // The forces must be in place before the data arrives, because under
+  // reduced motion the whole layout runs at once when the data is set, so the
+  // data is handed over only once the forces for this layout are set.
+  const mounted = width > 0;
+  const [layoutFor, setLayoutFor] = useState<boolean | null>(null);
+  useEffect(() => {
+    const graphApi = fg.current;
+    if (!mounted || !graphApi) return;
+    const pull = groupByKind ? GROUP_PULL : CENTRE_PULL;
+    graphApi.d3Force('x', forceX<Node>((n) => (groupByKind ? kindAnchor(n.kind).x : 0)).strength(pull));
+    graphApi.d3Force('y', forceY<Node>(0).strength(pull));
+    graphApi.d3Force('z', forceZ<Node>((n) => (groupByKind ? kindAnchor(n.kind).z : 0)).strength(pull));
+    // The engine is an external system configured through its ref; this hands it the data afterwards.
+    setLayoutFor(groupByKind);
+  }, [mounted, groupByKind]);
+
+  // The engine writes positions into the objects it is given, so it gets
+  // copies. A new layout (grouping on or off) starts from fresh copies; the
+  // same data and layout always give the same positions.
   const data = useMemo(() => {
+    if (layoutFor === null) return { nodes: [], links: [] };
     return {
       nodes: graph.nodes.map((n) => ({ ...n })),
       links: graph.links.map((l) => ({ ...l })),
     };
-  }, [graph]);
+  }, [graph, layoutFor]);
 
   useEffect(() => {
     fitted.current = false;
   }, [data]);
 
-  // A weak pull towards the centre keeps small unconnected groups near the main
-  // one. Without it they drift far out and the first view frames mostly empty
-  // space. The forces must be in place before the data arrives, because under
-  // reduced motion the whole layout runs at once when the data is set.
-  const mounted = width > 0;
-  const [forcesReady, setForcesReady] = useState(false);
+  // Focus: move the camera towards the selected node once it has a position.
   useEffect(() => {
-    const graphApi = fg.current;
-    if (!mounted || !graphApi) return;
-    graphApi.d3Force('x', forceX(0).strength(CENTRE_PULL));
-    graphApi.d3Force('y', forceY(0).strength(CENTRE_PULL));
-    graphApi.d3Force('z', forceZ(0).strength(CENTRE_PULL));
-    // The engine is an external system configured through its ref; this hands it the data afterwards.
-    setForcesReady(true);
-  }, [mounted]);
+    if (!selectedId) return;
+    const node = data.nodes.find((n) => n.id === selectedId) as
+      | (Node & { x?: number; y?: number; z?: number })
+      | undefined;
+    if (node?.x === undefined || node.y === undefined || node.z === undefined) return;
+    const { x, y, z } = node;
+    const ratio = 1 + FOCUS_DISTANCE / Math.max(Math.hypot(x, y, z), 1);
+    fg.current?.cameraPosition(
+      { x: x * ratio, y: y * ratio, z: z * ratio },
+      { x, y, z },
+      reducedMotion ? 0 : CAMERA_MS,
+    );
+  }, [selectedId, data, reducedMotion]);
 
   const neighbours = useMemo(() => {
     const set = new Set<string>();
@@ -89,13 +131,15 @@ export default function Graph3D({
 
   const touchesSelected = (l: Link) =>
     selectedId !== null && (endId(l.source) === selectedId || endId(l.target) === selectedId);
+  const onPath = (l: Link) => path?.links.has(linkKey(endId(l.source), endId(l.target), l.relation)) ?? false;
+  const highlighted = (l: Link) => (path ? onPath(l) : touchesSelected(l));
 
   return (
     <div ref={box} className="graph-canvas" style={{ height }}>
       {width > 0 ? (
         <ForceGraph3D<GraphNode, GraphLink>
           ref={fg}
-          graphData={forcesReady ? data : EMPTY}
+          graphData={data}
           width={width}
           height={height}
           backgroundColor="#0d0f11"
@@ -107,12 +151,14 @@ export default function Graph3D({
           nodeOpacity={0.95}
           nodeResolution={12}
           nodeColor={(n) => {
+            if (path)
+              return path.nodes.has(n.id) ? (n.id === selectedId ? SELECTED_COLOR : KIND_STYLE[n.kind].color) : DIM;
             if (n.id === selectedId) return SELECTED_COLOR;
-            if (selectedId && !neighbours.has(n.id)) return '#2d3339';
+            if (selectedId && !neighbours.has(n.id)) return DIM;
             return KIND_STYLE[n.kind].color;
           }}
-          linkColor={(l) => (touchesSelected(l) ? SELECTED_COLOR : '#3a4148')}
-          linkWidth={(l) => (touchesSelected(l) ? 1.2 : 0)}
+          linkColor={(l) => (highlighted(l) ? SELECTED_COLOR : '#3a4148')}
+          linkWidth={(l) => (highlighted(l) ? 1.4 : 0)}
           linkOpacity={0.6}
           linkDirectionalArrowLength={3}
           linkDirectionalArrowRelPos={1}
@@ -121,7 +167,7 @@ export default function Graph3D({
           cooldownTicks={reducedMotion ? 0 : 200}
           onEngineStop={() => {
             // The first stop can come from the empty placeholder data; fit only real data.
-            if (fitted.current || !forcesReady || data.nodes.length === 0) return;
+            if (fitted.current || layoutFor === null || data.nodes.length === 0) return;
             fitted.current = true;
             // Node objects take their positions on the next frame; fitting earlier sees them all at the origin.
             requestAnimationFrame(() => {

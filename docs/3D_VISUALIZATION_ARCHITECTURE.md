@@ -86,6 +86,23 @@ Rules for the graph:
   graph.
 - Applications use the gateway's default page of up to 1,000 apps.
 
+## Exploring the network
+
+Search, paths, grouping and the relation filter are described in
+[KNOWLEDGE_GRAPH.md](KNOWLEDGE_GRAPH.md). In the 3D view:
+
+- **Focus:** selecting a node (on the canvas, in the table, in the inspector or
+  with *Find a node*) moves the camera to about 200 units from it in 650 ms,
+  or at once under reduced motion. Its neighbours keep their colour and the
+  rest dim.
+- **Path:** when a path is picked, only its nodes keep their colour and its
+  relations are drawn in accent orange. Clearing *From* or *To* shows
+  everything again.
+- **Group by type:** each kind of node is pulled towards its own fixed point
+  on a circle (strength 0.12) instead of the centre. The layout starts again
+  from fresh copies, so the same data always ends in the same place; under
+  reduced motion it is computed before the first frame, as on first load.
+
 ## Rendering
 
 - **Library:** `react-force-graph-3d` 1.29.3 (MIT), which uses
