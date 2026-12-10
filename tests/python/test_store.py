@@ -1,0 +1,70 @@
+from __future__ import annotations
+
+import time
+
+from appcompat.storage.store import SCHEMA_VERSION, Store
+
+
+def test_schema_version_set(store: Store) -> None:
+    import sqlite3
+
+    conn = sqlite3.connect(store.path)
+    assert conn.execute("PRAGMA user_version").fetchone()[0] == SCHEMA_VERSION
+    conn.close()
+
+
+def test_identical_snapshot_only_updates_last_seen(store: Store) -> None:
+    items = [{"id": "a", "name": "App", "version": "1.0"}]
+    assert store.save_snapshot("installed_apps", items, platform="win32", source="test", collected_at=100.0)
+    assert not store.save_snapshot(
+        "installed_apps", items, platform="win32", source="test", collected_at=200.0
+    )
+    history = store.snapshot_history("installed_apps")
+    assert len(history) == 1
+    assert history[0]["last_seen_at"] == 200.0
+    changed = [{"id": "a", "name": "App", "version": "1.1"}]
+    assert store.save_snapshot("installed_apps", changed, platform="win32", source="test", collected_at=300.0)
+    assert [h["collected_at"] for h in store.snapshot_history("installed_apps")] == [300.0, 100.0]
+
+
+def test_prune_keeps_latest_snapshot(store: Store) -> None:
+    store.save_snapshot("processes", [{"pid": 1}], platform="linux", source="t", collected_at=10.0)
+    store.save_snapshot("processes", [{"pid": 2}], platform="linux", source="t", collected_at=20.0)
+    assert store.prune_snapshots("processes", older_than=1000.0) == 1
+    latest = store.latest_snapshot("processes")
+    assert latest is not None
+    assert latest["payload"] == [{"pid": 2}]
+
+
+def test_events_are_deduplicated(store: Store) -> None:
+    event = {
+        "log": "Application",
+        "record_id": 7,
+        "event_id": 1000,
+        "provider": "Application Error",
+        "level": "error",
+        "category": "app_crash",
+        "time_created": time.time(),
+        "subject": "x.exe",
+        "message": "m",
+    }
+    assert store.add_events([event]) == 1
+    assert store.add_events([event]) == 0
+    assert len(store.events(0)) == 1
+
+
+def test_metrics_window_and_retention(store: Store) -> None:
+    for ts in (10.0, 20.0, 30.0):
+        store.add_metric({"ts": ts, "platform": "linux", "cpu_percent": ts})
+    assert [m["ts"] for m in store.metrics_since(15.0)] == [20.0, 30.0]
+    assert store.prune_metrics(25.0) == 2
+    latest = store.latest_metric()
+    assert latest is not None
+    assert latest["ts"] == 30.0
+
+
+def test_audit_log(store: Store) -> None:
+    store.audit("mcp", "tool.x", {"limit": 5})
+    [entry] = store.audit_entries()
+    assert entry["actor"] == "mcp"
+    assert entry["detail"] == {"limit": 5}

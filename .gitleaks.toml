@@ -1,0 +1,16 @@
+# Gitleaks configuration for AppCompatCheck.
+# Extends the default rules and skips only dependencies and build output. Do not add real secrets to this allowlist.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dependencies and build output"
+paths = [
+  '''(^|/)node_modules/''',
+  '''^\.venv/''',
+  '''^apps/web/dist/''',
+  '''(^|/)coverage/''',
+]
+regexes = [
+  '''YOUR_[A-Z_]+''',
+]

@@ -1,0 +1,39 @@
+name: CI (Windows)
+
+# Runs the collectors against a real Windows host. This validates the
+# registry, CIM, service and Event Log code paths on a hosted Windows
+# Server image; it is not a substitute for checking on the owner's laptop
+# (see docs/WINDOWS_COLLECTOR.md).
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Collector on Windows
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: false
+      - name: Install (locked)
+        run: uv sync --locked
+      - name: pytest (includes Windows-only tests)
+        run: uv run pytest -m "windows or not windows"
+      - name: Collect once and verify every source
+        shell: pwsh
+        run: ./scripts/windows/verify-collector.ps1 -DataDir "$env:RUNNER_TEMP\appcompat-data"

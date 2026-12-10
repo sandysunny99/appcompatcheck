@@ -1,0 +1,64 @@
+[project]
+name = "appcompatcheck"
+version = "2.0.0a1"
+description = "Local-first Windows endpoint and compatibility intelligence (ATLAS Intelligence core)."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+authors = [{ name = "sandysunny99" }]
+dependencies = [
+  "fastapi>=0.166,<0.167",
+  "uvicorn>=0.56,<0.57",
+  "pydantic>=2.14,<3",
+  "psutil>=7.2,<8",
+  "mcp>=2.3,<3",
+]
+
+[project.scripts]
+appcompat = "appcompat.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=9.2,<10",
+  "httpx>=0.29,<0.30",
+  "ruff>=0.17,<0.18",
+  "mypy>=2.4,<3",
+  "types-psutil>=7.2",
+]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/appcompat"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/appcompat/storage/schema.sql" = "appcompat/storage/schema.sql"
+
+[tool.pytest.ini_options]
+testpaths = ["tests/python"]
+addopts = "-ra --strict-markers"
+markers = [
+  "windows: needs a real Windows host (runs on the windows CI runner)",
+]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+src = ["src", "tests/python", "integrations"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PL", "N"]
+# E501: line length is enforced by `ruff format`; long SQL and PowerShell strings stay whole.
+# PLR0911/PLR0915: route and tool registration functions are long by design.
+ignore = ["E501", "PLR0911", "PLR0913", "PLR0915", "PLR2004", "PLC0415"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "PLR2004", "S108"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+mypy_path = "src"
+packages = ["appcompat"]

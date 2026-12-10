@@ -1,0 +1,168 @@
+"""Pure parsers for Windows data, exercised with hand-written inputs shaped
+like real registry values and PowerShell JSON output."""
+
+from __future__ import annotations
+
+import pytest
+
+from appcompat.collector.windows import cim, events, registry
+from appcompat.collector.windows.powershell import PowerShellError, parse_json_rows
+from appcompat.collector.windows.services import _executable_name
+
+
+def test_windows_11_is_named_from_build() -> None:
+    parsed = registry.parse_windows_version(
+        {
+            "ProductName": "Windows 10 Pro",
+            "CurrentBuildNumber": "26100",
+            "UBR": 2605,
+            "DisplayVersion": "24H2",
+        }
+    )
+    assert parsed["product_name"] == "Windows 11 Pro"
+    assert parsed["registry_product_name"] == "Windows 10 Pro"
+    assert parsed["full_build"] == "26100.2605"
+
+
+def test_windows_10_name_kept() -> None:
+    parsed = registry.parse_windows_version({"ProductName": "Windows 10 Pro", "CurrentBuildNumber": "19045"})
+    assert parsed["product_name"] == "Windows 10 Pro"
+    assert parsed["ubr"] is None
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"DisplayName": "Hidden", "SystemComponent": 1},
+        {"DisplayName": "KB5000001", "ParentKeyName": "Office"},
+        {"DisplayName": "Update", "ReleaseType": "Security Update"},
+        {"DisplayName": "   "},
+        {},
+    ],
+)
+def test_uninstall_entries_windows_does_not_list_are_skipped(values: dict[str, object]) -> None:
+    assert registry.normalize_uninstall_entry("k", values, "machine", "64-bit") is None
+
+
+def test_uninstall_entry_and_dedupe() -> None:
+    a = registry.normalize_uninstall_entry(
+        "{A}",
+        {"DisplayName": " 7-Zip 24.08 ", "DisplayVersion": "24.08", "Publisher": "Igor Pavlov"},
+        "machine",
+        "64-bit",
+    )
+    b = registry.normalize_uninstall_entry(
+        "7-Zip",
+        {"DisplayName": "7-Zip 24.08", "DisplayVersion": "24.08", "Publisher": "Igor Pavlov"},
+        "machine",
+        "32-bit",
+    )
+    assert a is not None
+    assert b is not None
+    assert a["name"] == "7-Zip 24.08"
+    assert a["id"] == "machine:64-bit:{A}"
+    assert len(registry.dedupe_apps([a, b])) == 1
+
+
+@pytest.mark.parametrize(
+    ("output", "expected"), [("", []), ('{"a":1}', [{"a": 1}]), ('[{"a":1},{"a":2}]', [{"a": 1}, {"a": 2}])]
+)
+def test_powershell_json_shapes(output: str, expected: list[dict[str, int]]) -> None:
+    assert parse_json_rows(output) == expected
+
+
+def test_powershell_json_rejects_scalars() -> None:
+    with pytest.raises(PowerShellError):
+        parse_json_rows("42")
+
+
+def test_drivers_and_gpu_parsing() -> None:
+    drivers = cim.parse_drivers(
+        [
+            {
+                "DeviceName": "Intel(R) Wi-Fi 6E AX211",
+                "DeviceClass": "NET",
+                "DriverVersion": "23.60.0.10",
+                "DriverProviderName": "Intel",
+                "IsSigned": True,
+                "DriverDate": "2024-06-12",
+                "InfName": "oem42.inf",
+            },
+            {"DeviceName": None, "DriverVersion": "1.0"},
+        ]
+    )
+    assert len(drivers) == 1
+    assert drivers[0]["version"] == "23.60.0.10"
+    assert drivers[0]["signed"] is True
+    gpus = cim.parse_gpus([{"Name": "GPU", "AdapterRAM": 4293918720}, {"Name": "iGPU", "AdapterRAM": 0}])
+    assert gpus[0]["adapter_ram_capped"] is True
+    assert gpus[1]["adapter_ram_bytes"] is None
+
+
+def test_appx_parsing() -> None:
+    apps = cim.parse_appx(
+        [
+            {
+                "Name": "Microsoft.WindowsTerminal",
+                "Version": "1.21.3231.0",
+                "PackageFamilyName": "Microsoft.WindowsTerminal_8wekyb3d8bbwe",
+                "Architecture": "X64",
+            }
+        ]
+    )
+    assert apps[0]["source"] == "appx"
+    assert apps[0]["id"] == "appx:Microsoft.WindowsTerminal_8wekyb3d8bbwe"
+
+
+@pytest.mark.parametrize(
+    ("log", "event_id", "provider", "level", "category"),
+    [
+        ("Application", 1000, "Application Error", 2, "app_crash"),
+        ("Application", 1002, "Application Hang", 2, "app_hang"),
+        ("System", 41, "Microsoft-Windows-Kernel-Power", 1, "unexpected_shutdown"),
+        ("System", 7031, "Service Control Manager", 2, "service_failure"),
+        ("System", 1, "Something", 1, "system_critical"),
+        ("System", 1, "Something", 2, "system_error"),
+    ],
+)
+def test_event_categories(log: str, event_id: int, provider: str, level: int, category: str) -> None:
+    assert events.categorize(log, event_id, provider, level) == category
+
+
+def test_event_parsing_redacts_and_skips_malformed() -> None:
+    rows = [
+        {
+            "RecordId": 5,
+            "Id": 1000,
+            "ProviderName": "Application Error",
+            "Level": 2,
+            "LogName": "Application",
+            "TimeCreated": "2026-12-01T10:00:00.0000000Z",
+            "Subject": "app.exe",
+            "Message": r"Faulting module path: C:\Users\exampleuser\AppData\Local\app\app.exe (mail me: a.b@example.com)",
+        },
+        {"RecordId": "bad", "Id": 1, "TimeCreated": "x"},
+    ]
+    [event] = events.parse_events(rows)
+    assert event["category"] == "app_crash"
+    assert "exampleuser" not in event["message"]
+    assert r"C:\Users\<user>\AppData" in event["message"]
+    assert "<email>" in event["message"]
+
+
+def test_events_script_is_bounded() -> None:
+    script = events.events_script(10_000)
+    assert "AddDays(-90)" in script
+    assert f"-MaxEvents {events.MAX_EVENTS_PER_QUERY}" in script
+
+
+@pytest.mark.parametrize(
+    ("binpath", "name"),
+    [
+        (r'"C:\Program Files\App\svc.exe" -k run', "svc.exe"),
+        (r"C:\Windows\system32\svchost.exe -k netsvcs -p", "svchost.exe"),
+        ("", None),
+    ],
+)
+def test_service_executable_name(binpath: str, name: str | None) -> None:
+    assert _executable_name(binpath) == name

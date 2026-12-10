@@ -1,0 +1,176 @@
+/** Shapes returned by the local gateway (src/appcompat/gateway/app.py). */
+
+export interface Provenance {
+  snapshot_id: number;
+  source: string;
+  platform: string;
+  collected_at: number;
+  last_seen_at: number;
+  missing: string[];
+}
+
+export interface Snapshot<T> {
+  data: T | null;
+  provenance: Provenance | null;
+  total?: number;
+}
+
+export interface MetricSample {
+  ts: number;
+  platform: string;
+  cpu_percent: number | null;
+  memory_percent: number | null;
+  memory_used_bytes: number | null;
+  memory_total_bytes: number | null;
+  disk_read_bps: number | null;
+  disk_write_bps: number | null;
+  net_sent_bps: number | null;
+  net_recv_bps: number | null;
+  on_battery: number | null;
+  battery_percent: number | null;
+}
+
+export interface TaskState {
+  task: string;
+  last_success_at: number | null;
+  last_duration_ms: number | null;
+  last_error: string | null;
+  last_error_at: number | null;
+}
+
+export interface SnapshotMeta {
+  id: number;
+  kind: string;
+  collected_at: number;
+  last_seen_at: number;
+  platform: string;
+  source: string;
+  item_count: number;
+}
+
+export interface Status {
+  version: string;
+  gateway_platform: string;
+  collector_running: boolean;
+  tasks: TaskState[];
+  latest_metric_at: number | null;
+  snapshots: Record<string, SnapshotMeta | null>;
+  settings: Record<string, unknown>;
+  data_dir: string;
+}
+
+export interface Disk {
+  mountpoint: string;
+  filesystem: string;
+  total_bytes: number;
+  used_bytes: number;
+  free_bytes: number;
+  percent: number;
+}
+
+export interface SystemProfile {
+  platform: string;
+  hostname: string;
+  os: {
+    system: string;
+    release: string;
+    version: string;
+    architecture: string;
+    windows?: {
+      product_name: string | null;
+      display_version: string | null;
+      full_build: string | null;
+      edition_id: string | null;
+    };
+  };
+  cpu: { model: string | null; physical_cores: number | null; logical_cores: number | null; max_mhz: number | null };
+  memory: { total_bytes: number; swap_total_bytes: number };
+  boot_time: number;
+  disks: Disk[];
+  gpus?: { name: string | null; driver_version: string | null; driver_date: string | null }[];
+}
+
+export interface InstalledApp {
+  id: string;
+  source: string;
+  scope: string;
+  name: string;
+  version: string | null;
+  publisher: string | null;
+  install_date?: string | null;
+}
+
+export interface ProcessRow {
+  pid: number;
+  name: string | null;
+  executable: string | null;
+  status: string | null;
+  threads: number | null;
+  started_at: number | null;
+  cpu_percent: number | null;
+  memory_rss_bytes: number;
+}
+
+export interface Driver {
+  device: string;
+  device_class: string | null;
+  version: string | null;
+  provider: string | null;
+  manufacturer: string | null;
+  signed: boolean | null;
+  date: string | null;
+}
+
+export interface Service {
+  name: string;
+  display_name: string | null;
+  status: string | null;
+  start_type: string | null;
+  executable: string | null;
+}
+
+export interface SystemEvent {
+  id: number;
+  log: string;
+  record_id: number;
+  event_id: number;
+  provider: string;
+  level: string;
+  category: string;
+  time_created: number;
+  subject: string | null;
+  message: string;
+}
+
+export interface Finding {
+  rule_id: string;
+  title: string;
+  category: string;
+  severity: 'low' | 'medium' | 'high' | 'critical';
+  target: string;
+  item: Record<string, unknown>;
+  evidence: Record<string, unknown>;
+  reference: string;
+  recommendation: string | null;
+}
+
+export interface CompatibilityReport {
+  rules_loaded: number;
+  rule_problems: string[];
+  windows_build: number | null;
+  findings: Finding[];
+}
+
+export interface SnapshotDiff {
+  added: Record<string, unknown>[];
+  removed: Record<string, unknown>[];
+  changed: { key: string; name: string | null; changes: Record<string, { before: unknown; after: unknown }> }[];
+}
+
+export interface AuditEntry {
+  id: number;
+  ts: number;
+  actor: string;
+  action: string;
+  detail: Record<string, unknown>;
+}
