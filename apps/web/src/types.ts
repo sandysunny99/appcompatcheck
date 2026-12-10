@@ -217,7 +217,7 @@ export interface CompatibilityReport {
   rule_problems: string[];
   windows_build: number | null;
   windows_full_build: string | null;
-  outcome: 'no_rules' | 'match' | 'needs_review' | 'no_match';
+  outcome: 'no_rules' | 'not_assessed' | 'match' | 'needs_review' | 'no_match';
   outcome_text: string;
   coverage: CoverageRow[];
   rules: RuleSummary[];
