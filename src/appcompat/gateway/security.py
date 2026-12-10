@@ -95,8 +95,16 @@ class LocalTrustMiddleware:
                 for name, value in SECURITY_HEADERS.items():
                     if name.lower() not in present:
                         headers.append((name.encode(), value.encode()))
-                if request.url.path.startswith("/api/"):
+                path = request.url.path
+                if path.startswith("/api/"):
                     headers.append((b"cache-control", b"no-store"))
+                elif "cache-control" not in present:
+                    if path.startswith("/assets/"):
+                        # Vite names these files by content hash, so a new build gets new URLs.
+                        headers.append((b"cache-control", b"public, max-age=31536000, immutable"))
+                    else:
+                        # index.html must be re-checked, or the browser keeps an old build.
+                        headers.append((b"cache-control", b"no-cache"))
                 message["headers"] = headers
             await send(message)
 

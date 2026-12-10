@@ -26,6 +26,7 @@
   through uv.
 - Legacy secrets remain in git history until the owner rotates them (history
   rewrite not approved).
-- **The 3D Knowledge network** loads a 412 kB (gzipped) chunk the first time
-  it opens. Its frame rate on real hardware has not been measured. The 3D
-  view needs a mouse or touch; keyboard users use the relations table.
+- **The 3D views** load three.js (149 kB gzipped) the first time one opens,
+  and the Knowledge network loads another 265 kB. Their frame rate on real
+  hardware has not been measured. The 3D canvases need a mouse or touch;
+  keyboard users use the tables under them.

@@ -5,6 +5,7 @@ export const NAV = [
     items: [
       ['command-center', 'Command Center'],
       ['overview', 'Live system'],
+      ['twin', 'Endpoint twin'],
     ],
   },
   {

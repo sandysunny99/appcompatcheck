@@ -15,6 +15,7 @@ import { GatewayCheck } from './components/GatewayCheck';
 import { toColumns, summarize } from './lib/chartData';
 import { fireEvent } from '@testing-library/react';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
+import { EndpointTwin } from './views/EndpointTwin';
 
 afterEach(() => {
   cleanup();
@@ -395,5 +396,50 @@ describe('knowledge network', () => {
     expect(await screen.findByText(/No relations to show/)).toBeTruthy();
     expect(screen.getByText(/No Windows inventory for services/)).toBeTruthy();
     expect(screen.queryByText(/DependOnService/)).toBeNull();
+  });
+});
+
+describe('endpoint twin', () => {
+  it('draws nothing for a collector that is not on Windows', async () => {
+    const source = fakeSource({
+      system: () =>
+        Promise.resolve({
+          data: null,
+          provenance: {
+            snapshot_id: 1,
+            source: 'psutil',
+            platform: 'linux',
+            collected_at: 0,
+            last_seen_at: 0,
+            missing: [],
+          },
+        }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <EndpointTwin />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText('No Windows endpoint to show')).toBeTruthy();
+    expect(screen.queryByText('Layers')).toBeNull();
+  });
+
+  it('lists layers as a table without WebGL', async () => {
+    const win = { snapshot_id: 1, source: 'cim', platform: 'win32', collected_at: 0, last_seen_at: 0, missing: [] };
+    const source = fakeSource({
+      services: () =>
+        Promise.resolve({
+          data: [{ name: 'a', display_name: null, status: 'running', start_type: null, executable: null }],
+          provenance: win,
+        }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <EndpointTwin />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Running' })).toBeTruthy();
+    expect(screen.getByText(/WebGL is not available/)).toBeTruthy();
+    expect(screen.getAllByText(/Not collected/).length).toBeGreaterThan(0);
   });
 });

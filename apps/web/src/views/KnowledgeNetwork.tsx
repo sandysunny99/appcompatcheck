@@ -13,24 +13,11 @@ import {
   type KnowledgeGraph,
   type NodeKind,
 } from '../lib/knowledgeGraph';
+import { prefersReducedMotion, read3dPref, write3dPref } from '../lib/prefs';
 import { useAsync } from '../lib/useAsync';
 import type { Snapshot } from '../types';
 
 const Graph3D = lazy(() => import('../components/Graph3D'));
-
-export const PREF_3D_KEY = 'atlas.3d';
-
-function read3dPref(): boolean {
-  try {
-    return localStorage.getItem(PREF_3D_KEY) !== 'off';
-  } catch {
-    return true;
-  }
-}
-
-function prefersReducedMotion(): boolean {
-  return typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
 
 /** Only Windows snapshots feed the graph: a dev machine's data is never shown as the endpoint's. */
 function windowsData<T>(snap: Snapshot<T> | undefined): T | null {
@@ -112,11 +99,7 @@ export function KnowledgeNetwork() {
 
   const setPref = (on: boolean) => {
     setWant3d(on);
-    try {
-      localStorage.setItem(PREF_3D_KEY, on ? 'on' : 'off');
-    } catch {
-      // Storage can be unavailable; the choice then lasts for this page only.
-    }
+    write3dPref(on);
   };
 
   const rows = graph.links.filter((l) => {

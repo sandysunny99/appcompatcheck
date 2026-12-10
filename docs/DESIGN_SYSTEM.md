@@ -78,6 +78,10 @@ The inspector shows every field the collector stored for one row. Rows on Applic
 - **Values:** values that were not reported show as —. `*_at` fields are shown in local time, and `*_bytes` fields in readable units with the exact byte count.
 - **Narrow windows:** the panel overlays the page instead of squeezing it.
 
+## Endpoint twin
+
+The computer as five stacked layers, coloured with the status tokens: healthy, info (inventory), review, error, and `--line` for inactive. An empty outline means the layer was not collected. It renders only when the view changes. See [3D_VISUALIZATION_ARCHITECTURE.md](3D_VISUALIZATION_ARCHITECTURE.md).
+
 ## Knowledge network
 
 A 3D view of recorded relations, with a relations table that holds the same data. Node colours use the status tokens, and the selected node is accent. It can be turned off, and it respects reduced motion. See [3D_VISUALIZATION_ARCHITECTURE.md](3D_VISUALIZATION_ARCHITECTURE.md).
