@@ -7,7 +7,7 @@ const empty = <T>(): Snapshot<T> => ({ data: null, provenance: null });
 export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
   const status: Status = {
     version: 'test',
-    api_level: 3,
+    api_level: 4,
     gateway_platform: 'linux',
     collector_running: true,
     tasks: [],

@@ -24,7 +24,7 @@ from appcompat.storage.store import Store
 
 # Raised whenever the dashboard starts using a new endpoint, so a dashboard
 # served by an older, still-running gateway can say so instead of failing.
-API_LEVEL = 3
+API_LEVEL = 4
 
 SNAPSHOT_KINDS = ("system_profile", "processes", "installed_apps", "drivers", "kernel_drivers", "services")
 STREAM_POLL_SECONDS = 1.0

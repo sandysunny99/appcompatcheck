@@ -36,7 +36,7 @@ def test_api_requires_token(client: TestClient) -> None:
     ok = client.get("/api/status", headers=AUTH)
     assert ok.status_code == 200
     assert ok.headers["cache-control"] == "no-store"
-    assert ok.json()["api_level"] >= 3
+    assert ok.json()["api_level"] >= 4
 
 
 def test_dashboard_shell_is_revalidated_and_assets_are_immutable(
