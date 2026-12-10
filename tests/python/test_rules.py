@@ -92,9 +92,15 @@ def test_report_from_rule_files(tmp_path: Path, store: Store) -> None:
     rules_dir.mkdir()
     (rules_dir / "good.json").write_text(json.dumps([{**RULE, "windows_build": None}]))
     (rules_dir / "bad.json").write_text("{not json")
+    (rules_dir / "invalid.json").write_text(json.dumps({"id": "x"}))
     rules, problems = load_rules(rules_dir)
     assert len(rules) == 1
-    assert len(problems) == 1
+    assert problems == [
+        "bad.json: not valid JSON (details in the server log)",
+        "invalid.json[0]: rejected by rule validation (details in the server log)",
+    ]
+    # Problems are shown in the API, so they must not leak paths or exception text.
+    assert not any(str(tmp_path) in p for p in problems)
     store.save_snapshot(
         "installed_apps",
         [{"id": "1", "name": "Contoso VPN", "version": "4.0"}],

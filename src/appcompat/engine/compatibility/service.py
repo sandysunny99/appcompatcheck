@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +14,15 @@ from appcompat.storage.store import Store
 
 MAX_RULE_FILE_BYTES = 1_000_000
 
+log = logging.getLogger(__name__)
+
 
 def load_rules(rules_dir: Path) -> tuple[list[Rule], list[str]]:
-    """Return valid rules and one message per rejected file or rule."""
+    """Return valid rules and one message per rejected file or rule.
+
+    The messages are returned through the API, so they never contain exception
+    text (which can carry file system paths). The details go to the log.
+    """
     rules: list[Rule] = []
     problems: list[str] = []
     if not rules_dir.is_dir():
@@ -26,14 +33,22 @@ def load_rules(rules_dir: Path) -> tuple[list[Rule], list[str]]:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            problems.append(f"{path.name}: {exc}")
+        except OSError:
+            log.warning("Rule file %s could not be read", path, exc_info=True)
+            problems.append(f"{path.name}: could not be read (details in the server log)")
+            continue
+        except json.JSONDecodeError:
+            log.warning("Rule file %s is not valid JSON", path, exc_info=True)
+            problems.append(f"{path.name}: not valid JSON (details in the server log)")
             continue
         for index, raw in enumerate(data if isinstance(data, list) else [data]):
             try:
                 rules.append(Rule.model_validate(raw))
-            except (ValidationError, RuleError) as exc:
-                problems.append(f"{path.name}[{index}]: {exc}")
+            except (ValidationError, RuleError):
+                log.warning("Rule %d in %s was rejected", index, path, exc_info=True)
+                problems.append(
+                    f"{path.name}[{index}]: rejected by rule validation (details in the server log)"
+                )
     return rules, problems
 
 

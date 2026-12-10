@@ -15,6 +15,7 @@ from appcompat.collector.processes import ProcessSampler
 from appcompat.collector.system import collect_system_profile
 from appcompat.collector.windows import WindowsOnlyError, cim, events, registry, services
 from appcompat.config import Settings
+from appcompat.privacy import redact_text
 from appcompat.storage.store import Store
 
 log = logging.getLogger(__name__)
@@ -69,7 +70,7 @@ class Collector:
             try:
                 profile["gpus"] = cim.read_gpus()
             except Exception as exc:
-                missing.append(f"gpus: {exc}")
+                missing.append(f"gpus: {redact_text(str(exc))}")
         source = "psutil+registry" if sys.platform == "win32" else "psutil"
         collected_at = profile.pop("collected_at")
         self.store.save_snapshot(
@@ -93,7 +94,7 @@ class Collector:
         try:
             apps += cim.read_appx_packages()
         except Exception as exc:
-            missing.append(f"appx: {exc}")
+            missing.append(f"appx: {redact_text(str(exc))}")
         self.store.save_snapshot(
             "installed_apps",
             apps,
@@ -139,7 +140,7 @@ class Collector:
             return
         except Exception as exc:
             log.warning("collector task %s failed: %s", task.name, exc)
-            self.store.record_task(task.name, ok=False, duration_ms=0, error=str(exc))
+            self.store.record_task(task.name, ok=False, duration_ms=0, error=redact_text(str(exc)))
         else:
             self.store.record_task(task.name, ok=True, duration_ms=(time.perf_counter() - started) * 1000)
         factor = self._battery_factor() if task.battery_sensitive else 1.0
