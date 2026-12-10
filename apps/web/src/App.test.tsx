@@ -8,6 +8,8 @@ import { Applications, KernelDrivers } from './views/Inventory';
 import { Compatibility } from './views/Investigate';
 import { CommandCenter } from './views/CommandCenter';
 import { CommandPalette } from './components/CommandPalette';
+import { GatewayCheck } from './components/GatewayCheck';
+import { toColumns, summarize } from './lib/chartData';
 import { fireEvent } from '@testing-library/react';
 
 afterEach(() => {
@@ -223,5 +225,58 @@ describe('views with no collected data', () => {
     expect(await screen.findByText('1234')).toBeTruthy();
     expect(screen.getByText('Example-Provider · event 20')).toBeTruthy();
   });
-});
 
+  it('warns when the running collector is older than the dashboard', async () => {
+    const old = { ...(await fakeSource().status()) };
+    delete old.api_level;
+    render(
+      <DataSourceContext.Provider value={fakeSource({ status: () => Promise.resolve(old) })}>
+        <GatewayCheck />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText(/older than this dashboard/)).toBeTruthy();
+    expect(screen.getByText('scripts\\windows\\stop-collector.ps1')).toBeTruthy();
+  });
+
+  it('chart columns break at gaps and summaries weight by sample count', () => {
+    const history = {
+      since: 0,
+      until: 400,
+      bucket_seconds: 100,
+      points: [
+        {
+          ts: 0,
+          samples: 1,
+          cpu_avg: 10,
+          cpu_max: 10,
+          memory_avg: null,
+          memory_max: null,
+          disk_read_bps: null,
+          disk_write_bps: null,
+          net_recv_bps: null,
+          net_sent_bps: null,
+          platform: 'win32',
+        },
+        {
+          ts: 300,
+          samples: 3,
+          cpu_avg: 50,
+          cpu_max: 90,
+          memory_avg: null,
+          memory_max: null,
+          disk_read_bps: null,
+          disk_write_bps: null,
+          net_recv_bps: null,
+          net_sent_bps: null,
+          platform: 'win32',
+        },
+      ],
+    };
+    expect(toColumns(history, ['cpu_avg'])).toEqual([
+      [0, 100, 300],
+      [10, null, 50],
+    ]);
+    expect(summarize(history, 'cpu_avg')).toEqual({ min: 10, mean: 40, max: 50 });
+    expect(summarize(history, 'memory_avg')).toBeNull();
+  });
+});

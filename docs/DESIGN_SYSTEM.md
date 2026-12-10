@@ -59,6 +59,15 @@ and also honour reduced motion.
 - **Status bar:** shows collector running or stopped, how many sources are healthy (sources that Windows only collects are counted apart on other platforms), the age of the last sample, the platform and the version. It refreshes every 30 s.
 - **Focus:** every interactive element has a visible 2 px accent ring.
 
+## Charts
+
+The Live system page has history charts for CPU, memory, disk and network, drawn with uPlot (MIT, about 23 kB gzipped). They are loaded only when the page opens.
+
+- **Data:** the gateway averages every stored sample into up to 300 time buckets (`/api/metrics/history`), and keeps the bucket maximum for CPU and memory, shown dashed. A sample-sized page is never treated as the whole period.
+- **Gaps:** buckets with no samples break the line. They are not drawn as zero.
+- **Colour:** CPU uses `--healthy`, memory and disk read use `--info`, and writes or sent traffic use `--accent`.
+- **Accessibility:** each chart has a text alternative with the lowest, mean and highest value for the period.
+
 Not built yet: a resizable inspector panel for row details.
 
 ## Command Center

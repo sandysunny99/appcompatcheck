@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ErrorBox, PageHeader, ProvenanceNote, Stat } from '../components/common';
+import { HistoryCharts } from '../components/HistoryCharts';
 import { Sparkline } from '../components/Sparkline';
 import { useSource } from '../lib/context';
 import { formatAge, formatBytes, formatPercent, formatRate, formatTime, platformLabel } from '../lib/format';
@@ -44,9 +45,13 @@ export function Overview() {
   return (
     <>
       <PageHeader
-        title="Overview"
+        title="Live system"
         subtitle="Live readings from this computer's collector. Values that have not been measured show as —."
-        actions={<span className={`live live-${live}`}>{live === 'live' ? 'Live' : live === 'offline' ? 'Stream offline' : 'Connecting'}</span>}
+        actions={
+          <span className={`live live-${live}`}>
+            {live === 'live' ? 'Live' : live === 'offline' ? 'Stream offline' : 'Connecting'}
+          </span>
+        }
       />
       <ErrorBox error={system.error ?? status.error} />
       {platform && platform !== 'win32' ? (
@@ -63,8 +68,16 @@ export function Overview() {
           value={formatPercent(latest?.memory_percent)}
           hint={`${formatBytes(latest?.memory_used_bytes)} of ${formatBytes(latest?.memory_total_bytes)}`}
         />
-        <Stat label="Disk" value={formatRate(latest?.disk_read_bps)} hint={`write ${formatRate(latest?.disk_write_bps)}`} />
-        <Stat label="Network" value={formatRate(latest?.net_recv_bps)} hint={`sent ${formatRate(latest?.net_sent_bps)}`} />
+        <Stat
+          label="Disk"
+          value={formatRate(latest?.disk_read_bps)}
+          hint={`write ${formatRate(latest?.disk_write_bps)}`}
+        />
+        <Stat
+          label="Network"
+          value={formatRate(latest?.net_recv_bps)}
+          hint={`sent ${formatRate(latest?.net_sent_bps)}`}
+        />
       </section>
 
       <section className="grid two">
@@ -82,6 +95,8 @@ export function Overview() {
         {latest?.on_battery ? ` On battery (${formatPercent(latest.battery_percent)}).` : ''}
       </p>
 
+      <HistoryCharts />
+
       <section className="panel">
         <h2>System</h2>
         {profile ? (
@@ -96,13 +111,15 @@ export function Overview() {
             <dd>{profile.os.architecture}</dd>
             <dt>Processor</dt>
             <dd>
-              {profile.cpu.model ?? '—'} · {profile.cpu.physical_cores ?? '—'} cores / {profile.cpu.logical_cores ?? '—'}{' '}
-              threads
+              {profile.cpu.model ?? '—'} · {profile.cpu.physical_cores ?? '—'} cores /{' '}
+              {profile.cpu.logical_cores ?? '—'} threads
             </dd>
             <dt>Memory</dt>
             <dd>{formatBytes(profile.memory.total_bytes)}</dd>
             <dt>Graphics</dt>
-            <dd>{profile.gpus?.map((g) => `${g.name ?? 'GPU'} (driver ${g.driver_version ?? '—'})`).join(', ') ?? '—'}</dd>
+            <dd>
+              {profile.gpus?.map((g) => `${g.name ?? 'GPU'} (driver ${g.driver_version ?? '—'})`).join(', ') ?? '—'}
+            </dd>
             <dt>Booted</dt>
             <dd>{formatTime(profile.boot_time)}</dd>
             <dt>Disks</dt>

@@ -35,6 +35,7 @@ def test_api_requires_token(client: TestClient) -> None:
     ok = client.get("/api/status", headers=AUTH)
     assert ok.status_code == 200
     assert ok.headers["cache-control"] == "no-store"
+    assert ok.json()["api_level"] >= 3
 
 
 def test_dns_rebinding_host_refused(client: TestClient) -> None:
@@ -127,6 +128,8 @@ def test_query_bounds(client: TestClient) -> None:
     assert client.get("/api/metrics", params={"minutes": 0}, headers=AUTH).status_code == 422
     assert client.get("/api/events", params={"category": "x;drop"}, headers=AUTH).status_code == 422
     assert client.get("/api/events/summary", params={"days": 0}, headers=AUTH).status_code == 422
+    assert client.get("/api/metrics/history", params={"buckets": 5000}, headers=AUTH).status_code == 422
+    assert client.get("/api/metrics/history", headers=AUTH).json()["data"]["points"] == []
     assert client.get("/api/events/summary", headers={}).status_code == 401
     assert client.get("/api/events/summary", headers=AUTH).json()["data"] == {
         "total": 0,

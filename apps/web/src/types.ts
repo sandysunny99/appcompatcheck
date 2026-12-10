@@ -30,6 +30,28 @@ export interface MetricSample {
   battery_percent: number | null;
 }
 
+export interface MetricHistoryPoint {
+  /** Start of the bucket (seconds since the epoch). */
+  ts: number;
+  samples: number;
+  cpu_avg: number | null;
+  cpu_max: number | null;
+  memory_avg: number | null;
+  memory_max: number | null;
+  disk_read_bps: number | null;
+  disk_write_bps: number | null;
+  net_recv_bps: number | null;
+  net_sent_bps: number | null;
+  platform: string | null;
+}
+
+export interface MetricHistory {
+  since: number;
+  until: number;
+  bucket_seconds: number;
+  points: MetricHistoryPoint[];
+}
+
 export interface TaskState {
   task: string;
   last_success_at: number | null;
@@ -50,6 +72,8 @@ export interface SnapshotMeta {
 
 export interface Status {
   version: string;
+  /** Absent on gateways from before API level 3. */
+  api_level?: number;
   gateway_platform: string;
   collector_running: boolean;
   tasks: TaskState[];

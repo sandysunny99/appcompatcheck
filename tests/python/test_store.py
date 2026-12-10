@@ -93,3 +93,21 @@ def test_event_summary_counts_every_stored_event_not_a_page(store: Store) -> Non
     assert [(g["provider"], g["count"]) for g in summary["top"]] == [("Example-A", 250), ("Example-B", 3)]
     assert store.event_summary(0, "app_crash")["total"] == 0
     assert store.event_summary(5000)["total"] == 0
+
+
+def test_metric_history_averages_every_sample_and_keeps_gaps(store: Store) -> None:
+    for i in range(10):
+        store.add_metric(
+            {"ts": 100.0 + i, "platform": "win32", "cpu_percent": float(i), "memory_percent": 50.0}
+        )
+    store.add_metric({"ts": 190.0, "platform": "win32", "cpu_percent": None, "memory_percent": 60.0})
+    history = store.metric_history(100.0, 200.0, 10)
+    assert history["bucket_seconds"] == 10.0
+    points = history["points"]
+    # Samples at 101..109 fall in the first bucket (ts > since), 190 in the last; the rest are gaps.
+    assert [p["ts"] for p in points] == [100.0, 190.0]
+    assert points[0]["samples"] == 9
+    assert points[0]["cpu_avg"] == 5.0
+    assert points[0]["cpu_max"] == 9.0
+    assert points[1]["cpu_avg"] is None  # unmeasured stays unmeasured
+    assert points[1]["memory_avg"] == 60.0

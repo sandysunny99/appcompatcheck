@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
+import { GatewayCheck } from './components/GatewayCheck';
 import { StatusBar } from './components/StatusBar';
 import { LocalApiSource } from './adapters/localApi';
 import { DataSourceContext } from './lib/context';
@@ -141,6 +142,7 @@ export function App() {
             </button>
           </header>
           <main className="content">
+            <GatewayCheck />
             {route === 'command-center' && <CommandCenter />}
             {route === 'overview' && <Overview />}
             {route === 'apps' && <Applications />}

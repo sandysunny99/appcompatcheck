@@ -7,6 +7,7 @@ const empty = <T,>(): Snapshot<T> => ({ data: null, provenance: null });
 export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
   const status: Status = {
     version: 'test',
+    api_level: 3,
     gateway_platform: 'linux',
     collector_running: true,
     tasks: [],
@@ -26,6 +27,7 @@ export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
     events: () => Promise.resolve([]),
     eventSummary: () => Promise.resolve({ total: 0, critical: 0, top: [] }),
     metrics: () => Promise.resolve([] as MetricSample[]),
+    metricHistory: () => Promise.resolve({ since: 0, until: 0, bucket_seconds: 1, points: [] }),
     streamMetrics: () => new Promise<void>(() => undefined),
     snapshotHistory: () => Promise.resolve([]),
     compare: () => Promise.resolve({ added: [], removed: [], changed: [] }),
