@@ -96,3 +96,13 @@ def test_process_cpu_from_cpu_time_delta(monkeypatch: pytest.MonkeyPatch) -> Non
     assert sampler.sample()[0]["cpu_percent"] == 15.0  # 1.5 s CPU over 10 s
     state.update(cpu=0.1, created=200.0, clock=20.0)  # PID reused by a new process
     assert sampler.sample()[0]["cpu_percent"] is None
+
+
+def test_windows_skips_snapshot_heavy_attributes() -> None:
+    from appcompat.collector.processes import attrs_for_platform
+
+    windows = attrs_for_platform("win32")
+    assert "num_threads" not in windows
+    assert "status" not in windows
+    assert {"cpu_times", "memory_info", "exe"} <= set(windows)
+    assert "num_threads" in attrs_for_platform("linux")

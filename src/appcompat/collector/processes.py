@@ -4,12 +4,24 @@ usernames are collected; executable paths are reduced to file names."""
 from __future__ import annotations
 
 import os
+import sys
 import time
 from typing import Any
 
 import psutil
 
 ATTRS = ["pid", "name", "exe", "create_time", "status", "num_threads", "cpu_times", "memory_info"]
+# On Windows psutil reads num_threads from a system-wide process snapshot
+# (NtQuerySystemInformation) and status from another one, once per process.
+# With a few hundred processes that took seconds on a real laptop, so these
+# two fields are not collected there and are reported as None.
+WINDOWS_SKIPPED_ATTRS = frozenset({"status", "num_threads"})
+
+
+def attrs_for_platform(platform: str = sys.platform) -> list[str]:
+    if platform == "win32":
+        return [a for a in ATTRS if a not in WINDOWS_SKIPPED_ATTRS]
+    return list(ATTRS)
 
 
 class ProcessSampler:
@@ -34,7 +46,7 @@ class ProcessSampler:
         elapsed = now - self._previous_at if self._previous_at is not None else None
         current: dict[tuple[int, float | None], float] = {}
         rows: list[dict[str, Any]] = []
-        for proc in psutil.process_iter(ATTRS, ad_value=None):
+        for proc in psutil.process_iter(attrs_for_platform(), ad_value=None):
             info = proc.info
             mem = info.get("memory_info")
             if mem is None:
