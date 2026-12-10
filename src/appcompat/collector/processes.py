@@ -4,32 +4,50 @@ usernames are collected; executable paths are reduced to file names."""
 from __future__ import annotations
 
 import os
+import time
 from typing import Any
 
 import psutil
 
+ATTRS = ["pid", "name", "exe", "create_time", "status", "num_threads", "cpu_times", "memory_info"]
+
 
 class ProcessSampler:
-    """psutil reports per-process CPU relative to the previous call, so the
-    sampler keeps Process objects between samples. A process seen for the
-    first time has cpu_percent None rather than an invented 0."""
+    """Samples every process once, reading all attributes in a single
+    ``process_iter`` pass. psutil reads the listed attributes inside one
+    ``oneshot()`` per process; on Windows that matters because a process the
+    user cannot open is read through a system-wide snapshot, and calling
+    ``cpu_percent()``/``memory_info()`` separately repeated that snapshot.
+
+    CPU percent is computed from the change in CPU time between two samples
+    (the same definition psutil's ``cpu_percent`` uses: 100 = one full core).
+    A process seen for the first time, or whose CPU time could not be read,
+    has ``cpu_percent`` None rather than an invented 0. Previous CPU times
+    are keyed by (pid, create_time) so a reused PID is not mixed up."""
 
     def __init__(self) -> None:
-        self._known: dict[int, psutil.Process] = {}
+        self._previous: dict[tuple[int, float | None], float] = {}
+        self._previous_at: float | None = None
 
     def sample(self, limit: int = 50) -> list[dict[str, Any]]:
-        seen: dict[int, psutil.Process] = {}
+        now = time.monotonic()
+        elapsed = now - self._previous_at if self._previous_at is not None else None
+        current: dict[tuple[int, float | None], float] = {}
         rows: list[dict[str, Any]] = []
-        for proc in psutil.process_iter(["pid", "name", "exe", "create_time", "status", "num_threads"]):
-            try:
-                previous = self._known.get(proc.pid)
-                current = previous if previous is not None and previous.is_running() else proc
-                cpu = current.cpu_percent(interval=None)
-                mem = current.memory_info().rss
-            except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
-                continue
-            seen[proc.pid] = current
+        for proc in psutil.process_iter(ATTRS, ad_value=None):
             info = proc.info
+            mem = info.get("memory_info")
+            if mem is None:
+                continue  # memory could not be read: nothing useful to rank by
+            key = (info["pid"], info.get("create_time"))
+            times = info.get("cpu_times")
+            cpu: float | None = None
+            if times is not None:
+                total = float(times.user + times.system)
+                current[key] = total
+                before = self._previous.get(key)
+                if before is not None and elapsed and elapsed > 0 and total >= before:
+                    cpu = round((total - before) / elapsed * 100, 1)
             exe = info.get("exe")
             rows.append(
                 {
@@ -39,10 +57,11 @@ class ProcessSampler:
                     "status": info.get("status"),
                     "threads": info.get("num_threads"),
                     "started_at": info.get("create_time"),
-                    "cpu_percent": round(cpu, 1) if previous is not None else None,
-                    "memory_rss_bytes": mem,
+                    "cpu_percent": cpu,
+                    "memory_rss_bytes": mem.rss,
                 }
             )
-        self._known = seen
+        self._previous = current
+        self._previous_at = now
         rows.sort(key=lambda r: r["memory_rss_bytes"], reverse=True)
         return rows[:limit]

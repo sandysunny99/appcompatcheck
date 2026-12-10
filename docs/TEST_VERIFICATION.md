@@ -30,6 +30,25 @@ the pull request checks.
 
 This is a hosted Windows Server image, not the owner's Windows 11 laptop.
 
+## Owner's laptop (2026-12-10, main at 9c13776)
+
+Run by the owner with `setup.ps1` and `verify-collector.ps1` from a
+non-administrator PowerShell, Python 3.14.7 via uv 0.12.5.
+
+| Source | Result |
+| --- | --- |
+| drivers | OK, 8,280 ms |
+| events | OK, 1,122 ms |
+| installed_apps | OK, 807 ms |
+| metrics | OK, 18 ms |
+| processes | OK, 11,174 ms (too slow for a 30 s interval; changed afterwards to read every attribute in one pass, not yet re-measured on the laptop) |
+| retention | OK, 4 ms |
+| services | OK, 724 ms |
+| system_profile | OK, 1,523 ms |
+
+The dashboard comparison against `winver`, Settings > Apps and Task Manager
+is still to be done.
+
 ## MCP bundle
 `build.py --pack` produced `appcompatcheck-2.0.0-alpha.1.mcpb` (17 kB);
 `mcpb validate` passed; the unpacked bundle started with
@@ -66,8 +85,8 @@ official MCP client.
   empty states for non-Windows hosts and missing rules.
 
 ## Not yet verified
-- Windows 11 client hardware (owner's laptop): see
-  [WINDOWS_COLLECTOR.md](WINDOWS_COLLECTOR.md).
+- Dashboard values on the owner's laptop compared with Windows' own tools:
+  see [WINDOWS_COLLECTOR.md](WINDOWS_COLLECTOR.md).
 - Claude Desktop installed app and `host:` MCP access: see
   [ARTIFACT_CAPABILITY_MATRIX.md](ARTIFACT_CAPABILITY_MATRIX.md).
 - Collector resource overhead over hours, battery mode, sleep/resume.
