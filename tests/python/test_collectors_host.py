@@ -6,6 +6,8 @@ from __future__ import annotations
 import sys
 import time
 
+import pytest
+
 from appcompat.collector.metrics import MetricSampler
 from appcompat.collector.processes import ProcessSampler
 from appcompat.collector.runner import WINDOWS_ONLY, Collector
@@ -57,3 +59,40 @@ def test_run_once_records_health(store: Store) -> None:
         for task in ("installed_apps", "drivers", "services", "events"):
             assert state[task]["last_error"] == WINDOWS_ONLY
             assert store.latest_snapshot(task) is None
+
+
+def test_process_cpu_from_cpu_time_delta(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    from appcompat.collector import processes
+
+    state = {"cpu": 1.0, "created": 100.0, "clock": 0.0}
+
+    def fake_iter(attrs: list[str], ad_value: object = None) -> list[SimpleNamespace]:
+        return [
+            SimpleNamespace(
+                info={
+                    "pid": 7,
+                    "name": "app.exe",
+                    "exe": "C:\\Program Files\\App\\app.exe",
+                    "create_time": state["created"],
+                    "status": "running",
+                    "num_threads": 3,
+                    "cpu_times": SimpleNamespace(user=state["cpu"], system=0.0),
+                    "memory_info": SimpleNamespace(rss=1000),
+                }
+            ),
+            SimpleNamespace(info={"pid": 4, "name": "System", "memory_info": None}),
+        ]
+
+    monkeypatch.setattr(processes.psutil, "process_iter", fake_iter)
+    monkeypatch.setattr(processes.time, "monotonic", lambda: state["clock"])
+    sampler = processes.ProcessSampler()
+    first = sampler.sample()
+    assert [r["pid"] for r in first] == [7]  # unreadable memory is skipped
+    assert first[0]["cpu_percent"] is None
+    assert first[0]["executable"].endswith("app.exe")
+    state.update(cpu=2.5, clock=10.0)
+    assert sampler.sample()[0]["cpu_percent"] == 15.0  # 1.5 s CPU over 10 s
+    state.update(cpu=0.1, created=200.0, clock=20.0)  # PID reused by a new process
+    assert sampler.sample()[0]["cpu_percent"] is None
