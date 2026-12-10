@@ -16,7 +16,7 @@ The status column uses these values:
 
 | Feature | Status | Where | Tests | Next step |
 | --- | --- | --- | --- | --- |
-| Local-first collector, SQLite, gateway, SSE | Verified | `src/appcompat/{collector,storage,gateway}` | pytest, Windows CI | Long-run memory and CPU measurement (PERFORMANCE_REPORT) |
+| Local-first collector, SQLite, gateway, SSE | Verified | `src/appcompat/{collector,storage,gateway}` | pytest, Windows CI | Long-run memory and CPU measurement (docs/PERFORMANCE.md) |
 | Process sampling (CPU deltas, PID reuse, `perf_counter`) | Verified (1.75 s on the laptop) | `collector/processes.py` | `test_collectors_host.py` | Keep as is. No per-process status or thread queries |
 | Installed apps (registry, AppX, readable publishers) | Verified | `windows/registry.py`, `windows/cim.py` | parser tests | WinGet source and version intelligence (missing) |
 | Devices and PnP drivers (hashed identity, missing-driver state) | Verified | `windows/cim.py` | parser tests | — |
@@ -48,10 +48,11 @@ The status column uses these values:
 | History charts (uPlot) | Verified | `HistoryCharts.tsx`, `/api/metrics/history` | Event overlays, crosshair readout |
 | Resizable inspector | Verified | `Inspector.tsx`, `lib/inspector.ts` | Tabs for application profiles |
 | 3D Knowledge network | Verified (664 nodes, 726 relations on the laptop); search-to-node, path view, group by type and relation filter in CI only (#18) | `KnowledgeNetwork.tsx`, `Graph3D.tsx`, `docs/KNOWLEDGE_GRAPH.md` | Domain roots are a layout option, not extra edges |
-| 3D Endpoint twin | Verified (5 layers); conceptual hardware view, focus, explode, fit, reset, full screen in CI only (#17) | `EndpointTwin.tsx`, `Twin3D.tsx`, `lib/twin.ts` | Frame-rate measurement on the laptop |
+| 3D Endpoint twin | Verified (5 layers); conceptual hardware view, focus, explode, fit, reset, full screen in CI only (#17) | `EndpointTwin.tsx`, `Twin3D.tsx`, `lib/twin.ts` | Frame-rate measurement on the laptop (docs/PERFORMANCE.md) |
 | Cinematic motion (camera push-in, explode, traversal) | Partial: twin push-in and explode, network focus (#17, #18) | `docs/MOTION_STORYBOARD.md` | Branch expansion in the network |
 | Process tree view | Missing | — | Needs the parent PID, which is cheap through psutil |
-| Quality modes (performance, balanced, high) | Partial: 3D on/off and reduced motion only | `lib/prefs.ts` | Add after frame-rate measurement |
+| Quality modes (low, balanced, high) | CI only: pixel ratio cap, antialiasing, node detail, link arrows; Performance page | `lib/prefs.ts`, `views/Performance.tsx`, `docs/PERFORMANCE.md` | Pick the default from laptop measurements |
+| In-app performance measurement (3D frame times, gateway response time) | CI only; dev-container check with software rendering | `lib/perf.ts`, `components/MeasureRow.tsx` | Run on the laptop and record the results in docs/PERFORMANCE.md |
 
 ## AI, MCP and ATLAS
 

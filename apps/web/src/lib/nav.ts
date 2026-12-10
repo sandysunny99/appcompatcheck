@@ -32,6 +32,7 @@ export const NAV = [
     group: 'System',
     items: [
       ['diagnostics', 'Collector diagnostics'],
+      ['performance', 'Performance'],
       ['settings', 'Privacy & settings'],
     ],
   },

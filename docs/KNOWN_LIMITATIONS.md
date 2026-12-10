@@ -28,7 +28,8 @@
   rewrite not approved).
 - **The 3D views** load three.js (149 kB gzipped) the first time one opens,
   and the Knowledge network loads another 265 kB. Their frame rate on real
-  hardware has not been measured. The 3D canvases need a mouse or touch;
+  hardware has not been measured yet; System → Performance measures it in the
+  browser (docs/PERFORMANCE.md), and the browser gives no GPU or CPU load. The 3D canvases need a mouse or touch;
   keyboard users use the tables under them (the twin's toolbar buttons are
   keyboard reachable, but rotating and focusing a block in the canvas are not).
 - **The twin's hardware view is conceptual.** Part positions and shapes are a

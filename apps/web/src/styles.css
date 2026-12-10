@@ -257,3 +257,7 @@ fieldset.layers legend { float: left; margin-right: 4px; padding: 0; }
 .twin-label.not_collected { color: var(--text-3); }
 .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
 .swatch.outline { background: transparent; border: 1px solid var(--text-3); }
+.perf-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: -8px 0 16px; font-size: 12px; }
+.quality-options { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; }
+.quality-options label { display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.perf-report { display: block; width: 100%; margin-top: 12px; font-size: 12px; background: var(--bg); color: var(--text-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 8px; resize: vertical; }

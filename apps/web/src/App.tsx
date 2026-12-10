@@ -14,6 +14,7 @@ import { Changes, Compatibility, Events, PreUpdate } from './views/Investigate';
 import { Settings } from './views/Settings';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 import { Diagnostics } from './views/Diagnostics';
+import { Performance } from './views/Performance';
 import { EndpointTwin } from './views/EndpointTwin';
 
 const TOKEN_KEY = 'appcompat.token';
@@ -176,6 +177,7 @@ export function App() {
                 {route === 'preupdate' && <PreUpdate />}
                 {route === 'network' && <KnowledgeNetwork />}
                 {route === 'diagnostics' && <Diagnostics />}
+                {route === 'performance' && <Performance />}
                 {route === 'settings' && <Settings onDisconnect={disconnect} />}
               </main>
               <Inspector />

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { forceX, forceY, forceZ } from 'd3-force-3d';
 import ForceGraph3D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-3d';
 import {
@@ -9,6 +9,8 @@ import {
   type GraphNode,
   type KnowledgeGraph,
 } from '../lib/knowledgeGraph';
+import { measureFrames, summarizeFrames, webglRenderer, type RenderMeasurement } from '../lib/perf';
+import { pixelRatioFor, QUALITY, type Quality } from '../lib/prefs';
 
 const CENTRE_PULL = 0.06;
 /** Pull towards a kind's anchor when grouped by type: strong enough to form groups, weak enough to keep links readable. */
@@ -19,6 +21,11 @@ const FOCUS_DISTANCE = 200;
 const DIM = '#2d3339';
 
 export const linkKey = (source: string, target: string, relation: string) => `${source}|${target}|${relation}`;
+
+export interface GraphHandle {
+  /** Turn the camera once around the network and time every frame. */
+  measure: () => Promise<RenderMeasurement | null>;
+}
 
 type Node = NodeObject<GraphNode>;
 type Link = LinkObject<GraphNode, GraphLink>;
@@ -39,7 +46,9 @@ export default function Graph3D({
   reducedMotion,
   groupByKind,
   path,
+  quality,
   height = 560,
+  ref,
 }: {
   graph: KnowledgeGraph;
   selectedId: string | null;
@@ -50,12 +59,17 @@ export default function Graph3D({
   groupByKind: boolean;
   /** A path to highlight: its node ids and link keys (see linkKey). */
   path: { nodes: ReadonlySet<string>; links: ReadonlySet<string> } | null;
+  /** Fixed for the life of the view: antialiasing can only be chosen when the renderer is created. */
+  quality: Quality;
   height?: number;
+  ref?: Ref<GraphHandle>;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const fg = useRef<ForceGraphMethods<Node, Link> | undefined>(undefined);
   const [width, setWidth] = useState(0);
   const fitted = useRef(false);
+  const settings = QUALITY[quality];
+  const [rendererConfig] = useState(() => ({ antialias: settings.antialias }));
 
   useEffect(() => {
     const el = box.current;
@@ -68,6 +82,47 @@ export default function Graph3D({
       ro.disconnect();
     };
   }, []);
+
+  useEffect(() => {
+    if (width > 0) fg.current?.renderer().setPixelRatio(pixelRatioFor(quality, window.devicePixelRatio));
+  }, [width, quality]);
+
+  useImperativeHandle(ref, () => ({
+    measure: async () => {
+      const api = fg.current;
+      if (!api) return null;
+      const camera = api.camera();
+      const start = { x: camera.position.x, y: camera.position.y, z: camera.position.z };
+      const t = (api.controls() as { target?: { x: number; y: number; z: number } }).target ?? { x: 0, y: 0, z: 0 };
+      const target = { x: t.x, y: t.y, z: t.z };
+      const ox = start.x - target.x;
+      const oz = start.z - target.z;
+      const intervals = await measureFrames((k) => {
+        const a = k * Math.PI * 2;
+        const pos = {
+          x: target.x + ox * Math.cos(a) + oz * Math.sin(a),
+          y: start.y,
+          z: target.z - ox * Math.sin(a) + oz * Math.cos(a),
+        };
+        fg.current?.cameraPosition(pos, target, 0);
+      });
+      fg.current?.cameraPosition(start, target, 0);
+      const stats = intervals ? summarizeFrames(intervals) : null;
+      const renderer = fg.current?.renderer();
+      if (!stats || !renderer) return null;
+      return {
+        view: 'network' as const,
+        at: new Date().toISOString(),
+        quality,
+        pixelRatio: renderer.getPixelRatio(),
+        width,
+        height,
+        objects: graph.nodes.length,
+        gpu: webglRenderer(renderer.getContext()),
+        stats,
+      };
+    },
+  }));
 
   // A weak pull towards the centre keeps small unconnected groups near the main
   // one. Without it they drift far out and the first view frames mostly empty
@@ -149,7 +204,8 @@ export default function Graph3D({
           nodeVal={(n) => 1 + Math.min(n.degree, 20) / 2}
           nodeRelSize={4}
           nodeOpacity={0.95}
-          nodeResolution={12}
+          nodeResolution={settings.nodeResolution}
+          rendererConfig={rendererConfig}
           nodeColor={(n) => {
             if (path)
               return path.nodes.has(n.id) ? (n.id === selectedId ? SELECTED_COLOR : KIND_STYLE[n.kind].color) : DIM;
@@ -160,7 +216,7 @@ export default function Graph3D({
           linkColor={(l) => (highlighted(l) ? SELECTED_COLOR : '#3a4148')}
           linkWidth={(l) => (highlighted(l) ? 1.4 : 0)}
           linkOpacity={0.6}
-          linkDirectionalArrowLength={3}
+          linkDirectionalArrowLength={settings.arrows ? 3 : 0}
           linkDirectionalArrowRelPos={1}
           // Reduced motion: lay the graph out before the first frame and keep it still.
           warmupTicks={reducedMotion ? 300 : 0}

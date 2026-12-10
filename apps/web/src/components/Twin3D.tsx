@@ -1,6 +1,8 @@
 import { useEffect, useImperativeHandle, useMemo, useRef, type Ref } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { measureFrames, summarizeFrames, webglRenderer, type RenderMeasurement } from '../lib/perf';
+import { pixelRatioFor, QUALITY, type Quality } from '../lib/prefs';
 import { planTwinScene, TONE_COLOR, type TwinLayer, type TwinPerspective, type TwinSegment } from '../lib/twin';
 
 const ACCENT = '#e69b65';
@@ -15,6 +17,8 @@ export interface TwinHandle {
   fit: () => void;
   /** Return to the starting viewpoint. */
   reset: () => void;
+  /** Turn the camera once around the model and time every frame. */
+  measure: () => Promise<RenderMeasurement | null>;
 }
 
 const ease = (k: number) => 1 - Math.pow(1 - k, 3);
@@ -24,12 +28,14 @@ interface SceneApi {
   explode: (on: boolean) => void;
   fit: () => void;
   reset: () => void;
+  measure: () => Promise<RenderMeasurement | null>;
 }
 const IDLE: SceneApi = {
   select: () => undefined,
   explode: () => undefined,
   fit: () => undefined,
   reset: () => undefined,
+  measure: () => Promise.resolve(null),
 };
 
 /** WebGL view of the endpoint. Loaded on demand.
@@ -46,6 +52,7 @@ export default function Twin3D({
   onSelect,
   onHover,
   reducedMotion,
+  quality,
   ref,
 }: {
   layers: TwinLayer[];
@@ -55,6 +62,7 @@ export default function Twin3D({
   onSelect: (segment: TwinSegment | null) => void;
   onHover: (segment: TwinSegment | null) => void;
   reducedMotion: boolean;
+  quality: Quality;
   ref?: Ref<TwinHandle>;
 }) {
   const box = useRef<HTMLDivElement>(null);
@@ -74,13 +82,14 @@ export default function Twin3D({
     reset: () => {
       api.current.reset();
     },
+    measure: () => api.current.measure(),
   }));
 
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = new THREE.WebGLRenderer({ antialias: QUALITY[quality].antialias });
+    renderer.setPixelRatio(pixelRatioFor(quality, window.devicePixelRatio));
     renderer.setClearColor('#0d0f11');
     el.appendChild(renderer.domElement);
     renderer.domElement.setAttribute('aria-hidden', 'true');
@@ -287,7 +296,39 @@ export default function Twin3D({
       });
     };
 
+    let disposed = false;
+    const measure = async (): Promise<RenderMeasurement | null> => {
+      stop('camera');
+      const target = controls.target.clone();
+      const offset = camera.position.clone().sub(target);
+      const up = new THREE.Vector3(0, 1, 0);
+      const intervals = await measureFrames((k) => {
+        if (disposed) return;
+        camera.position.copy(target).add(offset.clone().applyAxisAngle(up, k * Math.PI * 2));
+        camera.lookAt(target);
+        render();
+      });
+      if (disposed) return null;
+      camera.position.copy(target).add(offset);
+      controls.update();
+      render();
+      const stats = intervals ? summarizeFrames(intervals) : null;
+      if (!stats) return null;
+      return {
+        view: 'twin',
+        at: new Date().toISOString(),
+        quality,
+        pixelRatio: renderer.getPixelRatio(),
+        width: size.w,
+        height: size.h,
+        objects: meshes.length,
+        gpu: webglRenderer(renderer.getContext()),
+        stats,
+      };
+    };
+
     api.current = {
+      measure,
       select,
       explode,
       fit: () => {
@@ -360,6 +401,7 @@ export default function Twin3D({
     render();
 
     return () => {
+      disposed = true;
       stop('camera');
       stop('explode');
       ro.disconnect();
@@ -375,7 +417,7 @@ export default function Twin3D({
       canvas.remove();
       api.current = IDLE;
     };
-  }, [plan, perspective]);
+  }, [plan, perspective, quality]);
 
   useEffect(() => {
     api.current.select(selectedId);

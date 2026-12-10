@@ -64,7 +64,8 @@ flowchart LR
 | `lib/inspector.ts`, `components/Inspector.tsx` | 67, 104 | Row inspector state and panel |
 | `lib/knowledgeGraph.ts`, `components/Graph3D.tsx`, `views/KnowledgeNetwork.tsx` | 170, 146, 263 | Recorded-relation graph, 3D renderer, page and table |
 | `lib/twin.ts`, `components/Twin3D.tsx`, `views/EndpointTwin.tsx` | 351, 225, 218 | Layer model, three.js renderer, page and table |
-| `lib/prefs.ts` | 23 | 3D on/off and reduced-motion preferences |
+| `lib/prefs.ts` | 90 | 3D on/off, reduced-motion and quality-mode preferences |
+| `lib/perf.ts` | 141 | Frame-time measurement, stored results, plain-text report |
 | `components/HistoryCharts.tsx`, `TimeChart.tsx`, `Sparkline.tsx` | 144, 77, 44 | uPlot history (lazy-loaded) and live sparklines |
 | `components/CommandPalette.tsx`, `StatusBar.tsx`, `GatewayCheck.tsx`, `common.tsx` | 83, 66, 21, 67 | Shell parts and shared UI |
 | `views/CommandCenter.tsx`, `Overview.tsx`, `Inventory.tsx`, `Investigate.tsx`, `Settings.tsx` | 233, 163, 381, 423, 64 | Pages |
