@@ -2,8 +2,17 @@ import { useState } from 'react';
 import { Empty, ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
 import { formatEventSubject, formatTime } from '../lib/format';
+import { useInspector } from '../lib/inspector';
 import { useAsync } from '../lib/useAsync';
-import type { CoverageRow, Finding, PreUpdateReport, RuleSummary } from '../types';
+import type {
+  CoverageRow,
+  Finding,
+  Incident,
+  IncidentTimeline,
+  PreUpdateReport,
+  RecordedChange,
+  RuleSummary,
+} from '../types';
 
 /** Display a scalar field from inventory data; anything else shows as empty. */
 function text(value: unknown): string {
@@ -27,6 +36,7 @@ export function Events() {
   const [category, setCategory] = useState('');
   const events = useAsync(() => source.events(days, category || undefined), [source, days, category]);
   const summary = useAsync(() => source.eventSummary(days, category || undefined), [source, days, category]);
+  const timeline = useAsync(() => source.incidentTimeline(days), [source, days]);
   return (
     <>
       <PageHeader
@@ -65,7 +75,7 @@ export function Events() {
           </select>
         </label>
       </div>
-      <ErrorBox error={events.error ?? summary.error} />
+      <ErrorBox error={events.error ?? summary.error ?? timeline.error} />
       <Loading show={events.loading && !events.data} />
       {events.data?.length === 0 ? (
         <Empty>No stored events match. On non-Windows hosts the event log is not collected.</Empty>
@@ -104,6 +114,8 @@ export function Events() {
           </table>
         </section>
       ) : null}
+      {timeline.data ? <IncidentGroups timeline={timeline.data} category={category} /> : null}
+      <h2 className="section-title">Latest events</h2>
       <ol className="timeline">
         {events.data?.map((e) => (
           <li key={e.id} className={`level-${e.level}`}>
@@ -127,6 +139,145 @@ export function Events() {
         ))}
       </ol>
     </>
+  );
+}
+
+const KIND_LABEL: Record<string, string> = {
+  installed_apps: 'Applications',
+  drivers: 'Drivers',
+  kernel_drivers: 'Kernel drivers',
+  services: 'Services',
+};
+
+function changeSummary(c: RecordedChange): string {
+  const parts = [
+    c.added ? `${String(c.added)} added` : '',
+    c.removed ? `${String(c.removed)} removed` : '',
+    c.changed ? `${String(c.changed)} changed` : '',
+  ].filter(Boolean);
+  return `${KIND_LABEL[c.kind] ?? c.kind}: ${parts.join(', ')}`;
+}
+
+function changeNames(c: RecordedChange): string {
+  return [...c.added_names.map((n) => `+${n}`), ...c.removed_names.map((n) => `-${n}`), ...c.changed_names]
+    .slice(0, 5)
+    .join(', ');
+}
+
+const hours = (s: number) => `${String(Math.round(s / 3600))} h`;
+
+/** Repeated events grouped into incidents, next to inventory changes recorded before them (by time only). */
+function IncidentGroups({ timeline, category }: { timeline: IncidentTimeline; category: string }) {
+  const inspector = useInspector();
+  const changes = new Map(timeline.changes.map((c) => [c.id, c]));
+  const incidents = timeline.incidents.filter((i) => !category || i.category === category);
+  const show = (i: Incident) => {
+    const before = i.changes_before.map((id) => changes.get(id)).filter((c): c is RecordedChange => Boolean(c));
+    inspector.show({
+      id: i.id,
+      kind: 'Incident',
+      title: `${i.provider} · event ${String(i.event_id)}`,
+      fields: {
+        type: i.category.replace(/_/g, ' '),
+        subject: i.subject ? formatEventSubject(i.subject) : null,
+        level: i.level,
+        occurrences: i.count,
+        first: formatTime(i.first),
+        last: formatTime(i.last),
+        ...Object.fromEntries(
+          before.map((c, n) => [
+            `change_before_${String(n + 1)}`,
+            `${changeSummary(c)} (${changeNames(c)}), between ${formatTime(c.not_before)} and ${formatTime(c.not_after)}`,
+          ]),
+        ),
+        note: timeline.note,
+      },
+    });
+  };
+  return (
+    <section className="panel">
+      <h3>Grouped incidents</h3>
+      <p className="muted">
+        The same event repeating with gaps of less than {Math.round(timeline.gap_seconds / 60)} minutes counts as one
+        incident. Changes are inventory differences recorded in the {hours(timeline.lookback_seconds)} before an
+        incident started. {timeline.note}
+        {timeline.events_truncated ? ` Only the latest ${String(timeline.events_read)} events were grouped.` : ''}
+      </p>
+      {incidents.length === 0 ? (
+        <Empty>No incidents in this period.</Empty>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Incident</th>
+              <th>Occurrences</th>
+              <th>First – last</th>
+              <th>Changes recorded before</th>
+            </tr>
+          </thead>
+          <tbody>
+            {incidents.slice(0, 100).map((i) => (
+              <tr key={i.id} className={`level-${i.level}`}>
+                <td>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => {
+                      show(i);
+                    }}
+                  >
+                    {i.provider} · event {i.event_id}
+                  </button>
+                  <div className="muted">
+                    {i.category.replace(/_/g, ' ')}
+                    {i.subject ? ` · ${formatEventSubject(i.subject)}` : ''}
+                  </div>
+                </td>
+                <td className="mono">{i.count}</td>
+                <td className="mono">
+                  {formatTime(i.first)}
+                  {i.count > 1 ? ` – ${formatTime(i.last)}` : ''}
+                </td>
+                <td>
+                  {i.changes_before.length === 0 ? (
+                    <span className="muted">None recorded</span>
+                  ) : (
+                    i.changes_before.map((id) => {
+                      const c = changes.get(id);
+                      return c ? (
+                        <div key={id}>
+                          {changeSummary(c)} <span className="muted">{changeNames(c)}</span>
+                        </div>
+                      ) : null;
+                    })
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {incidents.length > 100 ? <p className="muted">Showing the latest 100 incidents.</p> : null}
+      {timeline.changes.length > 0 ? (
+        <details>
+          <summary>Recorded inventory changes ({timeline.changes.length})</summary>
+          <ul className="change-list">
+            {timeline.changes.map((c) => (
+              <li key={c.id}>
+                <span className="mono">
+                  {formatTime(c.not_before)} – {formatTime(c.not_after)}
+                </span>{' '}
+                {changeSummary(c)} <span className="muted">{changeNames(c)}</span> <a href="#/changes">Compare</a>
+              </li>
+            ))}
+          </ul>
+          <p className="muted">
+            Each change happened at some point between the two times: after the older snapshot was last seen and no
+            later than the newer one was collected.
+          </p>
+        </details>
+      ) : null}
+    </section>
   );
 }
 

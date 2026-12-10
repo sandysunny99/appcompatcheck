@@ -37,3 +37,7 @@
 - **The pre-update check only re-reads the rules at another build.** It uses
   the inventory as last collected and cannot see what an update would add or
   remove, so "nothing new matches" does not mean the update is safe.
+- **Incident grouping is by time and identity only.** Repeats of the same
+  event less than 30 minutes apart form one incident. Inventory changes are
+  only known to have happened between two snapshot times, and changes listed
+  with an incident are not shown to have caused it.

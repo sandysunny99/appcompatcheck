@@ -19,12 +19,13 @@ from appcompat.collector.runner import Collector
 from appcompat.config import Paths, Settings
 from appcompat.engine.compatibility.service import compatibility_report, preupdate_report
 from appcompat.engine.diff import COMPARABLE_KINDS, diff_snapshots, partial_sources
+from appcompat.engine.incidents import incident_timeline
 from appcompat.gateway.security import LocalTrustMiddleware, allowed_hosts, allowed_origins
 from appcompat.storage.store import Store
 
 # Raised whenever the dashboard starts using a new endpoint, so a dashboard
 # served by an older, still-running gateway can say so instead of failing.
-API_LEVEL = 4
+API_LEVEL = 5
 
 SNAPSHOT_KINDS = ("system_profile", "processes", "installed_apps", "drivers", "kernel_drivers", "services")
 STREAM_POLL_SECONDS = 1.0
@@ -171,6 +172,10 @@ def create_app(
         limit: Annotated[int, Query(ge=1, le=1000)] = 200,
     ) -> dict[str, Any]:
         return {"data": store.events(time.time() - days * 86400, category, limit)}
+
+    @app.get("/api/incidents/timeline")
+    def incidents_timeline(days: Annotated[int, Query(ge=1, le=30)] = 7) -> dict[str, Any]:
+        return {"data": incident_timeline(store, time.time(), days)}
 
     @app.get("/api/events/summary")
     def system_event_summary(

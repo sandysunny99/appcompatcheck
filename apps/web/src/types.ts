@@ -256,6 +256,51 @@ export interface CompatibilityReport {
   needs_review: Finding[];
 }
 
+export interface Incident {
+  id: string;
+  provider: string;
+  event_id: number;
+  category: string;
+  subject: string | null;
+  level: string;
+  count: number;
+  first: number;
+  last: number;
+  event_ids: number[];
+  /** Ids of changes recorded in the look-back window before `first`. Time only, not cause. */
+  changes_before: string[];
+}
+
+export interface RecordedChange {
+  id: string;
+  kind: string;
+  before_id: number;
+  after_id: number;
+  /** The change happened after this time (the old snapshot was last seen)... */
+  not_before: number;
+  /** ...and no later than this one (the new snapshot was collected). */
+  not_after: number;
+  added: number;
+  removed: number;
+  changed: number;
+  added_names: string[];
+  removed_names: string[];
+  changed_names: string[];
+  skipped_sources: string[];
+}
+
+export interface IncidentTimeline {
+  since: number;
+  until: number;
+  events_read: number;
+  events_truncated: boolean;
+  gap_seconds: number;
+  lookback_seconds: number;
+  incidents: Incident[];
+  changes: RecordedChange[];
+  note: string;
+}
+
 /** Read-only pre-update check: the loaded rules at a proposed build against the last collected inventory. */
 export interface PreUpdateReport {
   current: {

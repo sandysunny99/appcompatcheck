@@ -3,6 +3,7 @@ import type {
   CompatibilityReport,
   Driver,
   EventSummary,
+  IncidentTimeline,
   InstalledApp,
   KernelDriver,
   MetricHistory,
@@ -38,6 +39,7 @@ export interface DataSource {
   streamMetrics(onSample: (sample: MetricSample) => void, signal: AbortSignal): Promise<void>;
   snapshotHistory(kind: string): Promise<SnapshotMeta[]>;
   compare(kind: string, before: number, after: number): Promise<SnapshotDiff>;
+  incidentTimeline(days: number): Promise<IncidentTimeline>;
   compatibility(): Promise<CompatibilityReport>;
   /** Read-only: the loaded rules at a proposed Windows build such as "26300.10248". */
   preUpdate(build: string): Promise<PreUpdateReport>;

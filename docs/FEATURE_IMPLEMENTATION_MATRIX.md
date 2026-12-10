@@ -35,7 +35,7 @@ The status column uses these values:
 | Pre-update compatibility check | CI only: loaded rules at a proposed build against the last inventory; page, API and MCP tool | `service.preupdate_report`, `PreUpdate.tsx` | Proposed application or driver versions (not built) |
 | Application version intelligence (latest, support, EOS) | Missing | — | Needs a verified source per product. No name-only matching |
 | Application dependency intelligence | Partial: declared service dependencies only | `lib/knowledgeGraph.ts` | Parent-child process edges (observed) |
-| Incident correlation and timeline | Missing | — | Group events and align them with recorded changes. No causal claims |
+| Incident correlation and timeline | CI only: repeated events grouped into incidents; inventory changes with their time windows; changes recorded in the 24 h before each incident | `engine/incidents.py`, Incidents page, `get_incident_timeline` | Check on the laptop; tune the 30-minute grouping gap with real data |
 | Performance regression (baselines, EWMA, MAD, change points) | Missing | — | Needs days of laptop history first |
 | Vulnerability intelligence (OSV, NVD, KEV, EPSS) | Missing | — | Needs reliable product identities. Kept separate from compatibility |
 | Repository and supply-chain scanner | Missing (the legacy scanner is in history; see CODE_SALVAGE_MATRIX.md) | — | Scoped to user-approved folders. Never runs project code |
@@ -57,7 +57,7 @@ The status column uses these values:
 
 | Feature | Status | Where | Next step |
 | --- | --- | --- | --- |
-| Read-only MCP server, 13 tools, audit log | CI only (`.mcpb` built and validated in CI) | `mcp_server/server.py` | Install in Claude Desktop on the laptop (owner action) |
+| Read-only MCP server, 14 tools, audit log | CI only (`.mcpb` built and validated in CI) | `mcp_server/server.py` | Install in Claude Desktop on the laptop (owner action) |
 | Investigation workflow (plan, evidence, hypotheses, verification) | Partial: guidance in AI_INVESTIGATION.md, tools exist | `docs/AI_INVESTIGATION.md` | Report schema and an evidence-bundle tool |
 | Calling Claude from the app | Blocked: needs an API key, which is a paid service and an owner decision | — | Use Claude Desktop through MCP instead |
 | Personal ATLAS artifact integration | Blocked: the artifact cannot reach a loopback gateway without a tunnel, which is not allowed | `docs/ATLAS_INTEGRATION.md` | Re-check the installed-app capabilities |
