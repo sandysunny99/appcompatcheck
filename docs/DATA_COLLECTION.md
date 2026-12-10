@@ -6,7 +6,7 @@ administrator rights.
 | Source | What | How | Default interval |
 | --- | --- | --- | --- |
 | Metrics | CPU %, memory, disk read/write B/s, network sent/received B/s, battery | psutil | 5 s (×3 on battery below 40 %) |
-| Processes | Top 50 by memory: name, PID, executable file name, status, threads, CPU %, RSS | psutil | 30 s (×3 on low battery); kept 24 h |
+| Processes | Top 50 by memory: name, PID, executable file name, CPU %, RSS; status and threads on macOS/Linux only (on Windows they cost a system-wide snapshot per process, so they show as —) | psutil | 30 s (×3 on low battery); kept 24 h |
 | System profile | Windows edition, version, build/UBR, architecture, CPU, memory, disks, GPUs, boot time | registry, psutil, CIM `Win32_VideoController` | 6 h and at start |
 | Installed applications | Name, version, publisher, install date, scope | registry Uninstall keys (HKLM 64/32-bit, HKCU) + `Get-AppxPackage` | 6 h and at start |
 | Drivers | Device, class, version, provider, date, signed | CIM `Win32_PnPSignedDriver` | 6 h and at start |
