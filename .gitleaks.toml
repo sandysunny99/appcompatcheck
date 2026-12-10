@@ -1,16 +1,15 @@
 # Gitleaks configuration for AppCompatCheck.
-# Extends the default rules and allows only build output and clearly fake
-# test fixtures. Do not add real secrets to this allowlist.
+# Extends the default rules and skips only dependencies and build output. Do not add real secrets to this allowlist.
 [extend]
 useDefault = true
 
 [allowlist]
-description = "Build output, dependencies and test-only fixtures"
+description = "Dependencies and build output"
 paths = [
-  '''^\.next/''',
-  '''^node_modules/''',
-  '''^coverage/''',
-  '''^jest\.env\.js$''',
+  '''(^|/)node_modules/''',
+  '''^\.venv/''',
+  '''^apps/web/dist/''',
+  '''(^|/)coverage/''',
 ]
 regexes = [
   '''YOUR_[A-Z_]+''',
