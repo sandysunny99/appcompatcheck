@@ -23,6 +23,14 @@ including transitive dependencies, are pinned in `uv.lock` and
 | --- | --- | --- |
 | [React, React DOM](https://github.com/facebook/react) | 19.3.1 | MIT |
 | [uPlot](https://github.com/leeoniya/uPlot) | 1.6.32 | MIT |
+| [react-force-graph-3d](https://github.com/vasturiano/react-force-graph) | 1.29.3 | MIT |
+| [3d-force-graph](https://github.com/vasturiano/3d-force-graph), three-forcegraph, three-render-objects, kapsule, float-tooltip | 1.80.3 and dependencies | MIT |
+| [three.js](https://github.com/mrdoob/three.js) | 0.187.0 | MIT |
+| [d3-force-3d](https://github.com/vasturiano/d3-force-3d) and the d3 modules it uses | 3.0.8 | MIT / ISC |
+| [ngraph](https://github.com/anvaka/ngraph.forcelayout) layout modules | 3.3.1 | BSD-3-Clause |
+| [DOMPurify](https://github.com/cure53/DOMPurify) (used by float-tooltip) | 3.5.1 | Apache-2.0 (dual MPL-2.0 / Apache-2.0) |
+
+The 3D packages are loaded only on the Knowledge network page.
 
 ## Development and CI only (not shipped)
 
