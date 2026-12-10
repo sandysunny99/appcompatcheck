@@ -168,3 +168,78 @@ export function webglAvailable(): boolean {
     return false;
   }
 }
+
+/** Nodes whose name or id contains the query: names that start with it first,
+ * then the most connected. */
+export function searchNodes(graph: KnowledgeGraph, query: string, limit = 8): GraphNode[] {
+  const q = query.trim().toLowerCase();
+  if (!q) return [];
+  return graph.nodes
+    .filter((n) => n.label.toLowerCase().includes(q) || n.id.toLowerCase().includes(q))
+    .sort(
+      (a, b) =>
+        Number(b.label.toLowerCase().startsWith(q)) - Number(a.label.toLowerCase().startsWith(q)) ||
+        b.degree - a.degree ||
+        a.label.localeCompare(b.label),
+    )
+    .slice(0, limit);
+}
+
+export interface PathStep {
+  link: GraphLink;
+  /** True when the step follows the relation from its source to its target. */
+  forward: boolean;
+}
+
+/** Shortest chain of recorded relations between two nodes, following
+ * relations in either direction. Null when they are not connected. Every
+ * step is a relation in the graph, so every step has its evidence. */
+export function shortestPath(graph: KnowledgeGraph, from: string, to: string): PathStep[] | null {
+  if (from === to) return [];
+  const adjacent = new Map<string, PathStep[]>();
+  const push = (id: string, step: PathStep) => {
+    const list = adjacent.get(id);
+    if (list) list.push(step);
+    else adjacent.set(id, [step]);
+  };
+  for (const link of graph.links) {
+    push(link.source, { link, forward: true });
+    push(link.target, { link, forward: false });
+  }
+  const previous = new Map<string, { node: string; step: PathStep }>();
+  const seen = new Set([from]);
+  let frontier = [from];
+  while (frontier.length > 0) {
+    const next: string[] = [];
+    for (const node of frontier) {
+      for (const step of adjacent.get(node) ?? []) {
+        const other = step.forward ? step.link.target : step.link.source;
+        if (seen.has(other)) continue;
+        seen.add(other);
+        previous.set(other, { node, step });
+        if (other === to) {
+          const path: PathStep[] = [];
+          for (let at = to; at !== from; ) {
+            const p = previous.get(at);
+            if (!p) break;
+            path.unshift(p.step);
+            at = p.node;
+          }
+          return path;
+        }
+        next.push(other);
+      }
+    }
+    frontier = next;
+  }
+  return null;
+}
+
+/** Where each kind of node gathers when the view is grouped by type: points on
+ * a circle, in a fixed order, so the same data always lands in the same place.
+ * This only moves nodes; it adds no node or relation. */
+export function kindAnchor(kind: NodeKind, radius = 140): { x: number; y: number; z: number } {
+  const order = Object.keys(KIND_STYLE) as NodeKind[];
+  const angle = (order.indexOf(kind) / order.length) * Math.PI * 2;
+  return { x: Math.cos(angle) * radius, y: 0, z: Math.sin(angle) * radius };
+}

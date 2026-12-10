@@ -13,7 +13,7 @@ import { CommandCenter } from './views/CommandCenter';
 import { CommandPalette } from './components/CommandPalette';
 import { GatewayCheck } from './components/GatewayCheck';
 import { toColumns, summarize } from './lib/chartData';
-import { fireEvent } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 import { EndpointTwin } from './views/EndpointTwin';
 
@@ -396,6 +396,36 @@ describe('knowledge network', () => {
     expect(await screen.findByText(/No relations to show/)).toBeTruthy();
     expect(screen.getByText(/No Windows inventory for services/)).toBeTruthy();
     expect(screen.queryByText(/DependOnService/)).toBeNull();
+  });
+
+  it('finds a path of recorded relations and filters by relation type', async () => {
+    const source = fakeSource({
+      services: () =>
+        Promise.resolve({
+          data: [service('Alpha', ['Beta']), service('Beta', ['Gamma']), service('Gamma', []), service('Delta', [])],
+          provenance: win,
+        }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <KnowledgeNetwork />
+      </DataSourceContext.Provider>,
+    );
+    await screen.findByText('DependOnService of Alpha (registry)');
+    fireEvent.change(screen.getByRole('searchbox', { name: 'From' }), { target: { value: 'alp' } });
+    fireEvent.click(
+      within(screen.getByRole('list', { name: 'From: matches' })).getByRole('button', { name: /^Alpha/ }),
+    );
+    fireEvent.change(screen.getByRole('searchbox', { name: 'To' }), { target: { value: 'gam' } });
+    fireEvent.click(within(screen.getByRole('list', { name: 'To: matches' })).getByRole('button', { name: /^Gamma/ }));
+    const steps = screen.getByRole('list', { name: 'Path' });
+    expect(steps.querySelectorAll('li')).toHaveLength(2);
+    expect(steps.textContent).toContain('DependOnService of Beta (registry)');
+    // Delta has no recorded relation, so it is not a node and cannot be picked.
+    fireEvent.change(screen.getByRole('searchbox', { name: 'To' }), { target: { value: 'delta' } });
+    expect(screen.getByText(/No node matches/)).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Relation type' }), { target: { value: 'made_by' } });
+    expect(screen.getByText(/0 of 2/)).toBeTruthy();
   });
 });
 

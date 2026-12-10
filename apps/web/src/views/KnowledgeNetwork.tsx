@@ -1,5 +1,6 @@
 import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
 import { ErrorBox, Loading, PageHeader } from '../components/common';
+import { NodePicker } from '../components/NodePicker';
 import { useSource } from '../lib/context';
 import { useInspector } from '../lib/inspector';
 import {
@@ -7,11 +8,13 @@ import {
   KIND_STYLE,
   RELATION_LABEL,
   relationsOf,
+  shortestPath,
   webglAvailable,
   type GraphLayers,
   type GraphNode,
   type KnowledgeGraph,
   type NodeKind,
+  type Relation,
 } from '../lib/knowledgeGraph';
 import { prefersReducedMotion, read3dPref, write3dPref } from '../lib/prefs';
 import { useAsync } from '../lib/useAsync';
@@ -48,6 +51,10 @@ export function KnowledgeNetwork() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hovered, setHovered] = useState<GraphNode | null>(null);
   const [query, setQuery] = useState('');
+  const [relation, setRelation] = useState<Relation | 'all'>('all');
+  const [groupByKind, setGroupByKind] = useState(false);
+  const [pathFrom, setPathFrom] = useState<GraphNode | null>(null);
+  const [pathTo, setPathTo] = useState<GraphNode | null>(null);
   const q = useDeferredValue(query.trim().toLowerCase());
 
   const svc = windowsData(services.data);
@@ -58,6 +65,22 @@ export function KnowledgeNetwork() {
     [svc, drv, app, compat.data, layers],
   );
   const byId = useMemo(() => new Map(graph.nodes.map((n) => [n.id, n])), [graph]);
+
+  // A path only between nodes that are still in the graph (layers can remove them).
+  const from = pathFrom && byId.has(pathFrom.id) ? pathFrom : null;
+  const to = pathTo && byId.has(pathTo.id) ? pathTo : null;
+  const path = useMemo(() => (from && to ? shortestPath(graph, from.id, to.id) : null), [graph, from, to]);
+  const pathHighlight = useMemo(() => {
+    if (!from || !to || !path || path.length === 0) return null;
+    const nodes = new Set<string>([from.id]);
+    const links = new Set<string>();
+    for (const { link } of path) {
+      nodes.add(link.source);
+      nodes.add(link.target);
+      links.add(`${link.source}|${link.target}|${link.relation}`);
+    }
+    return { nodes, links };
+  }, [from, to, path]);
 
   const loading = services.loading || drivers.loading || apps.loading || compat.loading;
   const notWindows = [
@@ -103,12 +126,15 @@ export function KnowledgeNetwork() {
   };
 
   const rows = graph.links.filter((l) => {
+    if (relation !== 'all' && l.relation !== relation) return false;
     if (!q) return true;
     const s = byId.get(l.source)?.label ?? l.source;
     const t = byId.get(l.target)?.label ?? l.target;
     return `${s} ${t} ${l.evidence}`.toLowerCase().includes(q);
   });
   const kindsShown = new Set<NodeKind>(graph.nodes.map((n) => n.kind));
+  const relationsShown = new Set<Relation>(graph.links.map((l) => l.relation));
+  const nodeLabel = (id: string) => byId.get(id)?.label ?? id;
 
   return (
     <>
@@ -144,10 +170,84 @@ export function KnowledgeNetwork() {
             {label}
           </label>
         ))}
+        <label>
+          <input
+            type="checkbox"
+            checked={groupByKind}
+            onChange={(e) => {
+              setGroupByKind(e.target.checked);
+            }}
+          />{' '}
+          Group by type
+        </label>
         <span className="muted">
           {graph.nodes.length} nodes, {graph.links.length} relations
         </span>
       </fieldset>
+      {graph.links.length > 0 ? (
+        <section className="panel network-tools">
+          <div>
+            <h3>Find a node</h3>
+            <NodePicker
+              graph={graph}
+              label="Find a node by name"
+              value={selectedId ? (byId.get(selectedId) ?? null) : null}
+              onChange={(n) => {
+                if (n) select(n.id);
+              }}
+            />
+          </div>
+          <div>
+            <h3>Path between two nodes</h3>
+            <div className="path-pickers">
+              <NodePicker graph={graph} label="From" value={from} onChange={setPathFrom} />
+              <NodePicker graph={graph} label="To" value={to} onChange={setPathTo} />
+            </div>
+            {from && to ? (
+              path === null ? (
+                <p className="muted">
+                  No chain of recorded relations connects {from.label} and {to.label} in the selected layers.
+                </p>
+              ) : path.length === 0 ? (
+                <p className="muted">Both ends are the same node.</p>
+              ) : (
+                <ol className="path-steps" aria-label="Path">
+                  {path.map(({ link, forward }, i) => (
+                    <li key={`${link.source}|${link.target}|${String(i)}`}>
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          select(link.source);
+                        }}
+                      >
+                        {nodeLabel(link.source)}
+                      </button>{' '}
+                      <span className="muted">{RELATION_LABEL[link.relation]}</span>{' '}
+                      <button
+                        type="button"
+                        className="link-button"
+                        onClick={() => {
+                          select(link.target);
+                        }}
+                      >
+                        {nodeLabel(link.target)}
+                      </button>
+                      {forward ? null : <span className="muted"> (followed backwards)</span>}
+                      <div className="muted path-evidence">{link.evidence}</div>
+                    </li>
+                  ))}
+                </ol>
+              )
+            ) : (
+              <p className="muted">
+                Pick two nodes to see the shortest chain of recorded relations between them, in either direction. A path
+                shows that recorded relations connect them, not that one affects the other.
+              </p>
+            )}
+          </div>
+        </section>
+      ) : null}
       {notWindows.length > 0 ? (
         <p className="muted">
           No Windows inventory for {notWindows.join(', ')}: this collector is not running on Windows, so those sources
@@ -176,12 +276,16 @@ export function KnowledgeNetwork() {
               onSelect={select}
               onHover={setHovered}
               reducedMotion={reducedMotion}
+              groupByKind={groupByKind}
+              path={pathHighlight}
             />
           </Suspense>
           <div className="graph-caption" aria-live="polite">
             {hovered
               ? `${KIND_STYLE[hovered.kind].label}: ${hovered.label} (${String(hovered.degree)} relation${hovered.degree === 1 ? '' : 's'})`
-              : 'Drag to rotate, scroll to zoom, select a node to see its evidence.'}
+              : pathHighlight
+                ? `Path of ${String(path?.length ?? 0)} relation${path?.length === 1 ? '' : 's'} highlighted. Clear From or To to see everything.`
+                : 'Drag to rotate, scroll to zoom, select a node to see its evidence.'}
           </div>
           <ul className="graph-legend">
             {Object.entries(KIND_STYLE)
@@ -209,6 +313,22 @@ export function KnowledgeNetwork() {
               }}
               aria-label="Filter relations"
             />
+            <select
+              aria-label="Relation type"
+              value={relation}
+              onChange={(e) => {
+                setRelation(e.target.value as Relation | 'all');
+              }}
+            >
+              <option value="all">All relations</option>
+              {(Object.keys(RELATION_LABEL) as Relation[])
+                .filter((r) => relationsShown.has(r))
+                .map((r) => (
+                  <option key={r} value={r}>
+                    {RELATION_LABEL[r]}
+                  </option>
+                ))}
+            </select>
             <span className="muted">
               {rows.length} of {graph.links.length}
             </span>
