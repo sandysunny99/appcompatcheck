@@ -128,18 +128,6 @@ global.FileReader = class MockFileReader {
   }
 }
 
-// Mock PDF generation
-jest.mock('jspdf', () => {
-  return jest.fn().mockImplementation(() => ({
-    text: jest.fn(),
-    addPage: jest.fn(),
-    save: jest.fn(),
-    internal: {
-      pageSize: { width: 210, height: 297 }
-    }
-  }))
-})
-
 // Setup cleanup
 afterEach(() => {
   jest.clearAllMocks()

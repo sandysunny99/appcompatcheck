@@ -1,131 +1,55 @@
-name: Deploy to Production
+name: Deploy to Vercel
+
+# Production deploys run only after the CI workflow has passed on main, and only
+# when Vercel credentials are configured. Pull requests never receive deployment
+# secrets. Vercel's GitHub integration can still create preview deployments.
 
 on:
-  push:
-    branches:
-      - main
-  pull_request:
-    branches:
-      - main
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
 
-env:
-  NODE_VERSION: '18.x'
-  NPM_CONFIG_LEGACY_PEER_DEPS: true
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
 
 jobs:
-  # Job 1: Lint and Type Check
-  lint-and-typecheck:
-    name: Lint & Type Check
-    runs-on: ubuntu-latest
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
-        
-      - name: Run ESLint
-        run: npm run lint
-        continue-on-error: true
-        
-      - name: Run TypeScript type check
-        run: npm run type-check
-        continue-on-error: true
-
-  # Job 2: Build Test
-  build:
-    name: Build Application
-    runs-on: ubuntu-latest
-    needs: lint-and-typecheck
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-          
-      - name: Install dependencies
-        run: npm install --legacy-peer-deps
-        
-      - name: Create .env file for build
-        run: |
-          echo "DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder" >> .env.local
-          echo "REDIS_URL=redis://placeholder:6379" >> .env.local
-          echo "NEXTAUTH_SECRET=build-test-secret-placeholder" >> .env.local
-          echo "NEXTAUTH_URL=http://localhost:3000" >> .env.local
-          echo "JWT_SECRET=build-test-jwt-secret" >> .env.local
-        
-      - name: Build application
-        run: npm run build
-        env:
-          NODE_ENV: production
-          SKIP_ENV_VALIDATION: true
-          
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-output
-          path: .next/
-          retention-days: 7
-
-  # Job 3: Deploy to Vercel (Production)
   deploy-production:
-    name: Deploy to Vercel (Production)
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    
+    name: Deploy to Vercel (production)
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
-      - name: Deploy to Vercel
-        uses: amondnet/vercel-action@v25
+      - name: Check Vercel credentials
+        id: creds
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Vercel credentials are not configured; skipping deployment."
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.creds.outputs.present == 'true'
         with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          vercel-args: '--prod'
-          working-directory: ./
-
-  # Job 4: Deploy Preview (Pull Requests)
-  deploy-preview:
-    name: Deploy Preview to Vercel
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'pull_request'
-    
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-        
-      - name: Deploy to Vercel (Preview)
-        uses: amondnet/vercel-action@v25
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.creds.outputs.present == 'true'
         with:
-          vercel-token: ${{ secrets.VERCEL_TOKEN }}
-          vercel-org-id: ${{ secrets.VERCEL_ORG_ID }}
-          vercel-project-id: ${{ secrets.VERCEL_PROJECT_ID }}
-          working-directory: ./
-          
-      - name: Comment PR with preview URL
-        uses: actions/github-script@v7
-        if: github.event_name == 'pull_request'
-        with:
-          script: |
-            github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: '✅ Preview deployment ready! Check the Vercel dashboard for the preview URL.'
-            })
+          node-version: "22"
+      - name: Deploy
+        if: steps.creds.outputs.present == 'true'
+        run: |
+          npx --yes vercel@68.9.0 pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx --yes vercel@68.9.0 build --prod --token="$VERCEL_TOKEN"
+          npx --yes vercel@68.9.0 deploy --prebuilt --prod --token="$VERCEL_TOKEN"
