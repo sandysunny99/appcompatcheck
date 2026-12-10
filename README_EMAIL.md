@@ -20,7 +20,7 @@
 I saw in the console that you just requested a password reset. Here's your link:
 
 ```
-http://localhost:3000/reset-password?token=4df412f2c6395902b6dcf2983cbdf19f177f8e60d9eb64fc0db037c92290cf81
+http://localhost:3000/reset-password?token=<redacted>
 ```
 
 **Just copy this and paste it in your browser!** ✅

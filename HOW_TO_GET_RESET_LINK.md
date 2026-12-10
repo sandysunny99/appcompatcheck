@@ -22,8 +22,8 @@ Your password reset **IS working** - the link just appears in the console instea
 You'll see something like this:
 
 ```
-Password reset token for your@email.com: abc123def456...
-Reset link: http://localhost:3000/reset-password?token=abc123def456...
+Password reset token for your@email.com: <redacted>
+Reset link: http://localhost:3000/reset-password?token=<redacted>
 ```
 
 ### 3. Copy the Link
@@ -32,7 +32,7 @@ Reset link: http://localhost:3000/reset-password?token=abc123def456...
 
 Example:
 ```
-http://localhost:3000/reset-password?token=4df412f2c6395902b6dcf2983cbdf19f177f8e60d9eb64fc0db037c92290cf81
+http://localhost:3000/reset-password?token=<redacted>
 ```
 
 ### 4. Use the Link
@@ -61,8 +61,8 @@ http://localhost:3000/reset-password?token=4df412f2c6395902b6dcf2983cbdf19f177f8
 
 Connected to Redis
 Redis is ready
-Password reset token for sandysunny1800@gmail.com: 4df412f2c6395902b6dc...
-Reset link: http://localhost:3000/reset-password?token=4df412f2c6395902b6dc...
+Password reset token for sandysunny1800@gmail.com: <redacted>
+Reset link: http://localhost:3000/reset-password?token=<redacted>
                                                         ☝️ COPY THIS! ☝️
 POST /forgot-password 200 in 168ms
 ```
@@ -81,7 +81,7 @@ POST /forgot-password 200 in 168ms
 Based on the console, your most recent reset link is:
 
 ```
-http://localhost:3000/reset-password?token=4df412f2c6395902b6dcf2983cbdf19f177f8e60d9eb64fc0db037c92290cf81
+http://localhost:3000/reset-password?token=<redacted>
 ```
 
 **You can use this link RIGHT NOW!**

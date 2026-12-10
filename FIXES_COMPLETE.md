@@ -23,7 +23,7 @@
    SMTP_PORT=587
    SMTP_SECURE=false
    SMTP_USER=cg3uzdbwzpkkkqy5@ethereal.email
-   SMTP_PASSWORD=MTWHAgNq9DUrPMdynm
+   SMTP_PASSWORD=<redacted>
    ```
 3. ✅ Restarted server to apply new configuration
 4. ✅ Verified email sending with automated tests
@@ -107,7 +107,7 @@
 
 **Login Credentials:**
 - **Email:** `cg3uzdbwzpkkkqy5@ethereal.email`
-- **Password:** `MTWHAgNq9DUrPMdynm`
+- **Password:** `<redacted>`
 
 **What You'll See:**
 - All emails sent by the application
@@ -135,7 +135,7 @@ SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=cg3uzdbwzpkkkqy5@ethereal.email  # ✅ Real account
-SMTP_PASSWORD=MTWHAgNq9DUrPMdynm             # ✅ Real password
+SMTP_PASSWORD=<redacted>             # ✅ Real password
 ```
 
 ### 2. Server Restarted
@@ -299,7 +299,7 @@ User happy: "It works!" 🎉
 ### View Sent Emails:
 - **URL:** https://ethereal.email
 - **Email:** cg3uzdbwzpkkkqy5@ethereal.email
-- **Password:** MTWHAgNq9DUrPMdynm
+- **Password:** <redacted>
 
 ### Run Tests Again:
 ```bash

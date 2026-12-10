@@ -37,18 +37,47 @@ function decodeHTMLEntities(input: string): string {
 export function sanitizeHTML(input: string): string {
   if (!input) return '';
 
-  let output = decodeHTMLEntities(input);
+  let output = stripTags(decodeHTMLEntities(input));
   let previous: string;
   do {
     previous = output;
     output = output
-      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, '') // Drop script/style blocks with their content
-      .replace(/<[^>]*>/g, '') // Strip remaining tags
       .replace(/(javascript|vbscript|data)\s*:/gi, '') // Strip script-capable URL schemes
       .replace(/\bon\w+\s*=/gi, ''); // Strip inline event handlers
   } while (output !== previous);
 
+  // Escape every remaining angle bracket so no markup can survive.
   return output.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * Remove markup with a single left-to-right scan. Text inside <script> and
+ * <style> elements is dropped along with the tags. An unterminated tag drops
+ * the rest of the input.
+ */
+function stripTags(input: string): string {
+  let result = '';
+  let skipUntil: string | null = null;
+  let i = 0;
+  while (i < input.length) {
+    const ch = input[i];
+    if (ch !== '<') {
+      if (skipUntil === null) result += ch;
+      i++;
+      continue;
+    }
+    const end = input.indexOf('>', i + 1);
+    if (end === -1) break;
+    const tag = input.slice(i + 1, end).trim().toLowerCase();
+    const name = tag.replace(/^\//, '').split(/[\s/]/)[0];
+    if (skipUntil === null && !tag.startsWith('/') && (name === 'script' || name === 'style')) {
+      skipUntil = name;
+    } else if (skipUntil !== null && tag.startsWith('/') && name === skipUntil) {
+      skipUntil = null;
+    }
+    i = end + 1;
+  }
+  return result;
 }
 
 /**

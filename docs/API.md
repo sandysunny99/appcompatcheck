@@ -35,7 +35,7 @@ Response:
 ```json
 {
   "success": true,
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token": "<jwt>",
   "user": {
     "id": "user-123",
     "email": "user@example.com",

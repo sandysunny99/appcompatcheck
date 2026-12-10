@@ -27,7 +27,7 @@ You need to replace this with a **real API key** from an email service.
 4. Click **"Add"**
 5. **Copy the key** (starts with `re_`)
    
-   Example: `re_123abc456def789ghi`
+   Example: `<redacted>`
 
 ### Step 3: Update .env File (1 minute)
 
@@ -38,7 +38,7 @@ You need to replace this with a **real API key** from an email service.
    ```
 3. Replace with your actual key:
    ```env
-   SMTP_PASSWORD=re_123abc456def789ghi
+   SMTP_PASSWORD=<redacted>
    ```
 
 ### Step 4: Restart Server (1 minute)
@@ -66,7 +66,7 @@ Your `.env` file should look like this:
 POSTGRES_URL=postgresql://postgres:OuVGhVpr@127.0.0.1:5432/appcompatcheck
 DATABASE_URL=postgresql://postgres:OuVGhVpr@127.0.0.1:5432/appcompatcheck
 BASE_URL=http://localhost:3000
-AUTH_SECRET=78a1f071ea7909313a5d157e953c87f314a748ca3641ab67403a49ee79f4885f
+AUTH_SECRET=<redacted>
 
 # Redis (already configured)
 REDIS_HOST=127.0.0.1

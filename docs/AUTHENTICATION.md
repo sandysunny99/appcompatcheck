@@ -145,8 +145,8 @@ https://your-domain.com/reset-password?token={RESET_TOKEN}
 ### Console Output (Development Only)
 
 ```
-Password reset token for user@example.com: abc123def456...
-Reset link: http://localhost:3000/reset-password?token=abc123def456...
+Password reset token for user@example.com: <redacted>
+Reset link: http://localhost:3000/reset-password?token=<redacted>
 ```
 
 ---
@@ -453,7 +453,7 @@ CREATE TABLE activity_logs (
 
 Example:
 ```
-Key: password_reset:abc123def456...
+Key: password_reset:<redacted>
 Value: "42"
 TTL: 3600
 ```

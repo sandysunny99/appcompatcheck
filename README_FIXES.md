@@ -21,7 +21,7 @@
 1. **Visit:** https://ethereal.email
 2. **Login:**
    - **Email:** `cg3uzdbwzpkkkqy5@ethereal.email`
-   - **Password:** `MTWHAgNq9DUrPMdynm`
+   - **Password:** `<redacted>`
 3. **View:** All emails sent by your app!
 
 **You'll see:**
@@ -107,7 +107,7 @@
 ## 📞 Need Help?
 
 **View emails:** https://ethereal.email  
-**Login:** `cg3uzdbwzpkkkqy5@ethereal.email` / `MTWHAgNq9DUrPMdynm`
+**Login:** `cg3uzdbwzpkkkqy5@ethereal.email` / `<redacted>`
 
 **Check status:**
 - Server logs should show: "Email transporter configured successfully" ✅

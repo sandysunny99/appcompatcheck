@@ -47,7 +47,7 @@ It's like trying to log in with password "enter_your_password_here" 😅
 
 **Your recent reset link:**
 ```
-http://localhost:3000/reset-password?token=4df412f2c6395902b6dcf2983cbdf19f177f8e60d9eb64fc0db037c92290cf81
+http://localhost:3000/reset-password?token=<redacted>
 ```
 
 **Copy this and paste in browser!** ✅
@@ -92,7 +92,7 @@ Get real emails delivered to inbox!
 
 ```bash
 # Copy this reset link:
-http://localhost:3000/reset-password?token=4df412f2c6395902b6dcf2983cbdf19f177f8e60d9eb64fc0db037c92290cf81
+http://localhost:3000/reset-password?token=<redacted>
 
 # Paste in browser → Reset password → Done! ✅
 ```

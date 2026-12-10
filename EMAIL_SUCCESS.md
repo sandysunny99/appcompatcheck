@@ -15,7 +15,7 @@ SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=i43umwopegqjs4rw@ethereal.email
-SMTP_PASSWORD=Qrzx2sRB63C1Q73sDj
+SMTP_PASSWORD=<redacted>
 ```
 
 ### ✅ What's Working:
@@ -34,7 +34,7 @@ SMTP_PASSWORD=Qrzx2sRB63C1Q73sDj
 1. **Visit**: https://ethereal.email
 2. **Login with:**
    - **Email**: `i43umwopegqjs4rw@ethereal.email`
-   - **Password**: `Qrzx2sRB63C1Q73sDj`
+   - **Password**: `<redacted>`
 3. **View**: All emails sent by your application
 
 **Direct Test Email Preview:**
@@ -109,7 +109,7 @@ SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=i43umwopegqjs4rw@ethereal.email  ✅ Real account
-SMTP_PASSWORD=Qrzx2sRB63C1Q73sDj           ✅ Real password
+SMTP_PASSWORD=<redacted>           ✅ Real password
 ```
 
 **Result**: Emails sending successfully! ✅
@@ -176,7 +176,7 @@ SMTP_HOST=smtp.ethereal.email
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=i43umwopegqjs4rw@ethereal.email
-SMTP_PASSWORD=Qrzx2sRB63C1Q73sDj
+SMTP_PASSWORD=<redacted>
 EMAIL_FROM=AppCompatCheck <noreply@appcompatcheck.com>
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
@@ -227,7 +227,7 @@ NEXT_PUBLIC_APP_URL=http://localhost:3000
 ### **View Sent Emails:**
 - **URL**: https://ethereal.email
 - **Username**: i43umwopegqjs4rw@ethereal.email
-- **Password**: Qrzx2sRB63C1Q73sDj
+- **Password**: <redacted>
 
 ### **Test Email Sending:**
 ```bash

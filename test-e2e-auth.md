@@ -31,7 +31,7 @@
 
 **Verify Welcome Email:**
 1. Visit: https://ethereal.email
-2. Login: `cg3uzdbwzpkkkqy5@ethereal.email` / `MTWHAgNq9DUrPMdynm`
+2. Login: `cg3uzdbwzpkkkqy5@ethereal.email` / `<redacted>`
 3. Check inbox for welcome email
 
 ---
@@ -167,7 +167,7 @@
 ### Ethereal Email Web Interface:
 1. **URL**: https://ethereal.email
 2. **Username**: `cg3uzdbwzpkkkqy5@ethereal.email`
-3. **Password**: `MTWHAgNq9DUrPMdynm`
+3. **Password**: `<redacted>`
 4. **Inbox**: View all emails sent by your app
 
 ### Console Method (Backup):
@@ -185,7 +185,7 @@
 3. Verify `.env` has correct credentials:
    ```env
    SMTP_USER=cg3uzdbwzpkkkqy5@ethereal.email
-   SMTP_PASSWORD=MTWHAgNq9DUrPMdynm
+   SMTP_PASSWORD=<redacted>
    ```
 4. Restart server if needed
 
@@ -246,7 +246,7 @@ All tests pass when:
 ### Ethereal Email Login:
 - **URL**: https://ethereal.email
 - **Email**: cg3uzdbwzpkkkqy5@ethereal.email
-- **Password**: MTWHAgNq9DUrPMdynm
+- **Password**: <redacted>
 
 ### Email Preview URLs:
 - Check console output after sending emails

@@ -26,7 +26,7 @@
 
 **Example of what the key looks like:**
 ```
-re_123AbC456DeF789GhI
+<redacted>
 ```
 
 ⚠️ **IMPORTANT**: Copy it now! You won't see it again.
@@ -44,7 +44,7 @@ re_123AbC456DeF789GhI
    ```
 3. **Replace with your actual key:**
    ```env
-   SMTP_PASSWORD=re_123AbC456DeF789GhI
+   SMTP_PASSWORD=<redacted>
    ```
 
 ⏱️ Time: 30 seconds
@@ -104,7 +104,7 @@ Your full `.env` should look like this:
 POSTGRES_URL=postgresql://postgres:OuVGhVpr@127.0.0.1:5432/appcompatcheck
 DATABASE_URL=postgresql://postgres:OuVGhVpr@127.0.0.1:5432/appcompatcheck
 BASE_URL=http://localhost:3000
-AUTH_SECRET=78a1f071ea7909313a5d157e953c87f314a748ca3641ab67403a49ee79f4885f
+AUTH_SECRET=<redacted>
 
 # Redis (already configured)
 REDIS_HOST=127.0.0.1
@@ -116,7 +116,7 @@ SMTP_HOST=smtp.resend.com
 SMTP_PORT=465
 SMTP_SECURE=true
 SMTP_USER=resend
-SMTP_PASSWORD=re_123AbC456DeF789GhI    ← YOUR REAL KEY HERE!
+SMTP_PASSWORD=<redacted>    ← YOUR REAL KEY HERE!
 EMAIL_FROM=AppCompatCheck <noreply@appcompatcheck.com>
 NEXT_PUBLIC_APP_URL=http://localhost:3000
 ```
@@ -177,7 +177,7 @@ No problem! Just create a new one:
 │ Your API Keys:                      │
 │ ┌─────────────────────────────────┐│
 │ │ AppCompatCheck                  ││
-│ │ re_123AbC456DeF789GhI          ││ ← Copy this!
+│ │ <redacted>          ││ ← Copy this!
 │ │ Created: Jan 27, 2025           ││
 │ └─────────────────────────────────┘│
 └─────────────────────────────────────┘

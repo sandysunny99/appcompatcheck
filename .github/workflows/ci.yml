@@ -179,4 +179,4 @@ jobs:
         # docs/security/SECRETS.md; this gate covers the current tree.
         run: gitleaks dir . --redact --no-banner --config .gitleaks.toml
       - name: OSV-Scanner (lockfile)
-        run: osv-scanner scan source --lockfile package-lock.json --config osv-scanner.toml
+        run: osv-scanner scan source --lockfile package-lock.json
