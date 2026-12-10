@@ -109,3 +109,12 @@ inventory is copied into this repository.
 - **Root cause of this issue:** the gateway sent `index.html` without a `Cache-Control` header. Browsers may then reuse a stored copy without asking the server, which can show an old build after an update.
 - **Fix:** `index.html` and other non-API pages are sent with `Cache-Control: no-cache`, so the browser checks for a new version on every load. Files under `/assets/` are named by content hash, so they get `max-age=31536000, immutable`. API responses stay `no-store`.
 - **Tests:** `test_dashboard_shell_is_revalidated_and_assets_are_immutable`.
+
+## ISS-16: Knowledge network opened too far out, or far too close under reduced motion
+- **Seen on:** the owner's laptop (664 nodes, 726 relations). The main group was a small cluster in the middle of empty space. Re-checking the reduced-motion screenshot from PR 13 showed the camera inside the graph, with a few nodes filling the view. The earlier check had only confirmed that something was drawn.
+- **Root causes:**
+  - Unconnected groups had nothing pulling them in, so they drifted far out and the fit included them.
+  - Under reduced motion, the fit ran in the same frame as the layout, before the node objects had their positions, so every node looked as if it were at the origin.
+- **Fix:** a weak centring force, set before the data arrives. The fit now waits two frames and is skipped for the empty placeholder data.
+- **Tests:** screenshots of the default and reduced-motion states with a synthetic 74-node fixture in headless Chromium.
+

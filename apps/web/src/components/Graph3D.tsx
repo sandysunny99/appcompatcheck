@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { forceX, forceY, forceZ } from 'd3-force-3d';
 import ForceGraph3D, { type ForceGraphMethods, type LinkObject, type NodeObject } from 'react-force-graph-3d';
 import { KIND_STYLE, SELECTED_COLOR, type GraphLink, type GraphNode, type KnowledgeGraph } from '../lib/knowledgeGraph';
+
+const CENTRE_PULL = 0.06;
+const EMPTY = { nodes: [], links: [] };
 
 type Node = NodeObject<GraphNode>;
 type Link = LinkObject<GraphNode, GraphLink>;
@@ -57,6 +61,22 @@ export default function Graph3D({
     fitted.current = false;
   }, [data]);
 
+  // A weak pull towards the centre keeps small unconnected groups near the main
+  // one. Without it they drift far out and the first view frames mostly empty
+  // space. The forces must be in place before the data arrives, because under
+  // reduced motion the whole layout runs at once when the data is set.
+  const mounted = width > 0;
+  const [forcesReady, setForcesReady] = useState(false);
+  useEffect(() => {
+    const graphApi = fg.current;
+    if (!mounted || !graphApi) return;
+    graphApi.d3Force('x', forceX(0).strength(CENTRE_PULL));
+    graphApi.d3Force('y', forceY(0).strength(CENTRE_PULL));
+    graphApi.d3Force('z', forceZ(0).strength(CENTRE_PULL));
+    // The engine is an external system configured through its ref; this hands it the data afterwards.
+    setForcesReady(true);
+  }, [mounted]);
+
   const neighbours = useMemo(() => {
     const set = new Set<string>();
     if (!selectedId) return set;
@@ -75,7 +95,7 @@ export default function Graph3D({
       {width > 0 ? (
         <ForceGraph3D<GraphNode, GraphLink>
           ref={fg}
-          graphData={data}
+          graphData={forcesReady ? data : EMPTY}
           width={width}
           height={height}
           backgroundColor="#0d0f11"
@@ -100,9 +120,15 @@ export default function Graph3D({
           warmupTicks={reducedMotion ? 300 : 0}
           cooldownTicks={reducedMotion ? 0 : 200}
           onEngineStop={() => {
-            if (fitted.current) return;
+            // The first stop can come from the empty placeholder data; fit only real data.
+            if (fitted.current || !forcesReady || data.nodes.length === 0) return;
             fitted.current = true;
-            fg.current?.zoomToFit(reducedMotion ? 0 : 600, 40);
+            // Node objects take their positions on the next frame; fitting earlier sees them all at the origin.
+            requestAnimationFrame(() => {
+              requestAnimationFrame(() => {
+                fg.current?.zoomToFit(reducedMotion ? 0 : 600, 40);
+              });
+            });
           }}
           onNodeClick={(n) => {
             onSelect(n.id);

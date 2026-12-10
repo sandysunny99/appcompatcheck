@@ -55,6 +55,19 @@ from two event IDs) buried the rest of the incident list. A side-by-side
 comparison with `winver`, Settings > Apps and Task Manager has not been
 reported yet.
 
+### 3D views on the laptop (2026-12-10, main at d047e14)
+
+The owner opened both 3D views with live data from the laptop's collector:
+
+- **Endpoint twin:** all five layers were filled. Selecting "Store packages"
+  showed 109 applications.
+- **Knowledge network:** 664 nodes and 726 relations, with layers for service
+  dependencies, kernel driver companies and known-issue matches. Each relation
+  shown has registry evidence.
+- **Rotation:** the owner reported it as smooth. This is the owner's
+  observation, not a measured frame rate.
+- **Problem found:** the first view was framed too far out. That is ISS-16.
+
 ## MCP bundle
 `build.py --pack` produced `appcompatcheck-2.0.0-alpha.1.mcpb` (17 kB);
 `mcpb validate` passed; the unpacked bundle started with
