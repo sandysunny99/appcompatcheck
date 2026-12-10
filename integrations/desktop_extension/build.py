@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 HERE = Path(__file__).resolve().parent
 OUT = ROOT / "build" / "mcpb"
-MODULES = ["__init__.py", "config.py", "storage", "engine", "mcp_server"]
+MODULES = ["__init__.py", "config.py", "storage", "engine", "mcp_server", "rules"]
 BUNDLE_DEPENDENCIES = ("mcp", "pydantic")
 MCPB_CLI = "@anthropic-ai/mcpb@2.1.2"
 

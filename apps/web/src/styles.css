@@ -107,3 +107,4 @@ button:hover, button.active { border-color: var(--accent); }
 @media (max-width: 760px) { .shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } }
 .plain-list { columns: 3 220px; padding-left: 18px; margin: 8px 0 0; color: var(--text); }
 details.panel > summary { cursor: pointer; color: var(--muted); }
+.section-title { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 18px 0 8px; }

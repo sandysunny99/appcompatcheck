@@ -37,6 +37,7 @@
     { "name": "list_running_processes", "description": "Top processes by memory" },
     { "name": "list_installed_apps", "description": "Installed applications with versions" },
     { "name": "get_driver_inventory", "description": "Drivers with versions and dates" },
+    { "name": "get_kernel_drivers", "description": "Kernel and file-system drivers with file versions" },
     { "name": "get_recent_crashes", "description": "Application crash and hang events" },
     { "name": "get_system_events", "description": "Stored Windows events by category" },
     { "name": "compare_endpoint_snapshots", "description": "What changed between two inventory snapshots" },

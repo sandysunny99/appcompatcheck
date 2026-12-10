@@ -152,23 +152,77 @@ export interface SystemEvent {
   message: string;
 }
 
+export interface KernelDriver {
+  name: string;
+  display_name: string | null;
+  type: 'kernel' | 'file_system';
+  start_type: string | null;
+  /** File name only; the folder is summarised in location. */
+  image: string | null;
+  location: 'system_drivers' | 'windows' | 'other' | null;
+  file_present: boolean | null;
+  file_version: string | null;
+  company: string | null;
+  product: string | null;
+}
+
+export type RuleStatus = 'open' | 'mitigated' | 'resolved' | null;
+
 export interface Finding {
   rule_id: string;
   title: string;
   category: string;
   severity: 'low' | 'medium' | 'high' | 'critical';
   target: string;
+  /** "match": every condition held. "needs_review": identity matched, a version could not be read. */
+  outcome: 'match' | 'needs_review';
   item: Record<string, unknown>;
   evidence: Record<string, unknown>;
   reference: string;
   recommendation: string | null;
+  source_title: string | null;
+  status: RuleStatus;
+  last_verified: string | null;
+  conditions_not_checked: string[];
+  pack: string;
+}
+
+export interface RuleSummary {
+  id: string;
+  title: string;
+  target: string;
+  severity: Finding['severity'];
+  pack: string;
+  status: RuleStatus;
+  source_title: string | null;
+  reference: string;
+  last_verified: string | null;
+  applicability: 'applies' | 'not_applicable' | 'build_unknown' | 'not_collected';
+  findings: number;
+  needs_review: number;
+}
+
+export interface CoverageRow {
+  target: string;
+  state: 'not_collected' | 'no_rules' | 'assessed';
+  items: number | null;
+  rules: number;
+  rules_applicable: number;
+  findings: number;
+  needs_review: number;
 }
 
 export interface CompatibilityReport {
   rules_loaded: number;
   rule_problems: string[];
   windows_build: number | null;
+  windows_full_build: string | null;
+  outcome: 'no_rules' | 'match' | 'needs_review' | 'no_match';
+  outcome_text: string;
+  coverage: CoverageRow[];
+  rules: RuleSummary[];
   findings: Finding[];
+  needs_review: Finding[];
 }
 
 export interface SnapshotDiff {

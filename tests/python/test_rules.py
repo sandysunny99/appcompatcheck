@@ -108,7 +108,7 @@ def test_report_from_rule_files(tmp_path: Path, store: Store) -> None:
         source="test",
         collected_at=1.0,
     )
-    report = compatibility_report(store, rules_dir)
+    report = compatibility_report(store, rules_dir, bundled=False)
     assert report["rules_loaded"] == 1
     assert len(report["findings"]) == 1
     assert report["sources"]["installed_apps"]["platform"] == "win32"
@@ -118,7 +118,9 @@ def test_no_rules_no_findings(tmp_path: Path, store: Store) -> None:
     store.save_snapshot(
         "installed_apps", [{"id": "1", "name": "A"}], platform="win32", source="t", collected_at=1.0
     )
-    assert compatibility_report(store, tmp_path / "missing")["findings"] == []
+    report = compatibility_report(store, tmp_path / "missing", bundled=False)
+    assert report["findings"] == []
+    assert report["outcome"] == "no_rules"
 
 
 def test_snapshot_diff() -> None:
@@ -163,3 +165,132 @@ def test_diff_does_not_report_items_from_a_failed_source_as_removed() -> None:
     assert result["skipped_sources"] == ["appx"]
     assert result["changed"][0]["changes"]["version"]["after"] == "2"
     assert len(diff_snapshots("installed_apps", before, after)["removed"]) == 1
+
+
+def _profile(store: Store, full_build: str | None, platform: str = "win32") -> None:
+    build = int(full_build.split(".")[0]) if full_build else None
+    store.save_snapshot(
+        "system_profile",
+        {"os": {"windows": {"build": build, "full_build": full_build}}},
+        platform=platform,
+        source="test",
+        collected_at=1.0,
+    )
+
+
+def test_bundled_pack_loads_and_every_rule_cites_microsoft() -> None:
+    from appcompat.engine.compatibility.service import BUNDLED_RULES_DIR
+
+    rules, problems = load_rules(BUNDLED_RULES_DIR, pack="bundled")
+    assert problems == []
+    assert rules
+    for rule in rules:
+        assert str(rule.reference).startswith("https://learn.microsoft.com/")
+        assert rule.source_title and rule.status and rule.last_verified
+        assert rule.pack == "bundled"
+        assert rule.windows_full_build  # every bundled rule is limited to the builds Microsoft lists
+
+
+def test_full_build_ranges_and_unknown_build() -> None:
+    rule = Rule.model_validate(
+        {**RULE, "windows_build": None, "windows_full_build": [">=26300.9711,<26300.10248"]}
+    )
+    assert rule.build_state(26300, "26300.10075") == "applies"
+    assert rule.build_state(26300, "26300.10248") == "not_applicable"
+    assert rule.build_state(26200, "26200.10075") == "not_applicable"
+    assert rule.build_state(None, None) == "build_unknown"
+    with pytest.raises(ValidationError):
+        Rule.model_validate({**RULE, "windows_full_build": ["not a version"]})
+
+
+def test_unreadable_version_is_needs_review_not_a_match() -> None:
+    rule = Rule.model_validate(
+        {
+            **RULE,
+            "windows_build": None,
+            "target": "kernel_drivers",
+            "match": {"image": {"$regex": "^example\\.sys$"}, "file_version": {"$version": "<3.1.17"}},
+        }
+    )
+    drivers = [
+        {"name": "a", "image": "example.sys", "file_version": "3.1.16.0"},
+        {"name": "b", "image": "example.sys", "file_version": None},
+        {"name": "c", "image": "example.sys", "file_version": "3.1.17.0"},
+        {"name": "d", "image": "other.sys", "file_version": None},
+    ]
+    results = evaluate([rule], {"kernel_drivers": drivers}, None, include_needs_review=True)
+    assert [(f["item"]["name"], f["outcome"]) for f in results] == [("a", "match"), ("b", "needs_review")]
+    assert [f["item"]["name"] for f in evaluate([rule], {"kernel_drivers": drivers}, None)] == ["a"]
+
+
+def test_report_coverage_and_outcomes(tmp_path: Path, store: Store) -> None:
+    rules_dir = tmp_path / "rules"
+    rules_dir.mkdir()
+    (rules_dir / "mine.json").write_text(json.dumps([{**RULE, "windows_build": None}]))
+    _profile(store, "26300.10075")
+    store.save_snapshot(
+        "installed_apps",
+        [{"id": "1", "name": "Other", "version": "1"}],
+        platform="win32",
+        source="t",
+        collected_at=1.0,
+    )
+    report = compatibility_report(store, rules_dir, bundled=False)
+    assert report["outcome"] == "no_match"
+    assert "not evidence of compatibility" in report["outcome_text"]
+    coverage = {c["target"]: c for c in report["coverage"]}
+    assert coverage["installed_apps"] == {
+        "target": "installed_apps",
+        "state": "assessed",
+        "items": 1,
+        "rules": 1,
+        "rules_applicable": 1,
+        "findings": 0,
+        "needs_review": 0,
+    }
+    assert coverage["drivers"]["state"] == "not_collected"
+    assert report["rules"][0]["pack"] == "user:mine.json"
+
+
+def test_user_rule_cannot_shadow_bundled_id(tmp_path: Path, store: Store) -> None:
+    rules_dir = tmp_path / "rules"
+    rules_dir.mkdir()
+    (rules_dir / "mine.json").write_text(json.dumps([{**RULE, "id": "msrh.pxhlpa64-boot"}]))
+    report = compatibility_report(store, rules_dir)
+    assert [r["id"] for r in report["rules"]].count("msrh.pxhlpa64-boot") == 1
+    assert any("already loaded" in p for p in report["rule_problems"])
+
+
+def test_non_windows_inventory_is_not_assessed(tmp_path: Path, store: Store) -> None:
+    _profile(store, "26300.10075", platform="linux")
+    store.save_snapshot("services", [{"name": "MSSQLSERVER"}], platform="linux", source="t", collected_at=1.0)
+    report = compatibility_report(store, tmp_path / "none")
+    assert report["windows_full_build"] is None
+    assert report["findings"] == []
+    assert report["sources"]["services"]["assessed"] is False
+    assert {r["applicability"] for r in report["rules"]} == {"build_unknown"}
+
+
+def test_bundled_rules_on_a_synthetic_windows_endpoint(tmp_path: Path, store: Store) -> None:
+    _profile(store, "26300.10075")
+    store.save_snapshot(
+        "services",
+        [{"name": "MSSQL$EXAMPLE"}, {"name": "Spooler"}],
+        platform="win32",
+        source="t",
+        collected_at=1.0,
+    )
+    store.save_snapshot(
+        "kernel_drivers",
+        [{"name": "PxHlpa64", "image": "PxHlpa64.sys", "file_version": None}],
+        platform="win32",
+        source="t",
+        collected_at=1.0,
+    )
+    report = compatibility_report(store, tmp_path / "none")
+    assert [f["rule_id"] for f in report["findings"]] == ["msrh.sql-linked-server-26h2"]
+    assert [f["rule_id"] for f in report["needs_review"]] == ["msrh.pxhlpa64-boot"]
+    assert report["outcome"] == "match"
+    applicability = {r["id"]: r["applicability"] for r in report["rules"]}
+    assert applicability["msrh.sql-linked-server-25h2"] == "not_applicable"
+    assert applicability["msrh.inpoutx64-games"] == "not_applicable"

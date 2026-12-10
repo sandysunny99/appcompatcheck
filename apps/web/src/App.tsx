@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { LocalApiSource } from './adapters/localApi';
 import { DataSourceContext } from './lib/context';
 import { Overview } from './views/Overview';
-import { Applications, Drivers, Processes, Services } from './views/Inventory';
+import { Applications, Drivers, KernelDrivers, Processes, Services } from './views/Inventory';
 import { Changes, Compatibility, Events } from './views/Investigate';
 import { Settings } from './views/Settings';
 
@@ -10,7 +10,7 @@ const TOKEN_KEY = 'appcompat.token';
 
 const NAV = [
   { group: 'Overview', items: [['overview', 'Live system']] },
-  { group: 'Endpoint', items: [['apps', 'Applications'], ['processes', 'Processes'], ['services', 'Services'], ['drivers', 'Drivers']] },
+  { group: 'Endpoint', items: [['apps', 'Applications'], ['processes', 'Processes'], ['services', 'Services'], ['drivers', 'Drivers'], ['kernel-drivers', 'Kernel drivers']] },
   { group: 'Investigate', items: [['incidents', 'Incidents'], ['changes', 'Recent changes'], ['compatibility', 'Compatibility']] },
   { group: 'System', items: [['settings', 'Privacy & settings']] },
 ] as const;
@@ -121,6 +121,7 @@ export function App() {
           {route === 'processes' && <Processes />}
           {route === 'services' && <Services />}
           {route === 'drivers' && <Drivers />}
+          {route === 'kernel-drivers' && <KernelDrivers />}
           {route === 'incidents' && <Events />}
           {route === 'changes' && <Changes />}
           {route === 'compatibility' && <Compatibility />}

@@ -1,9 +1,11 @@
 """Deterministic compatibility rules evaluated against collected inventory.
 
-Rules are JSON documents the user writes or imports (data_dir/rules/*.json).
-AppCompatCheck ships no built-in "known issues": every finding must trace
-back to a rule whose ``reference`` names the advisory, release note or
-vendor document it came from.
+Rules are JSON documents: a small bundled pack built by hand from Microsoft
+release-health pages (appcompat/rules/*.json) plus any the user writes or
+imports (data_dir/rules/*.json). Every finding must trace back to a rule whose
+``reference`` names the advisory, release note or vendor document it came
+from. A rule is never generated to fill an empty screen, and no match is not
+evidence of compatibility.
 
 A rule matches an item when every condition in ``match`` holds (AND).
 Conditions, keyed by a dot-separated field path of the item:
@@ -16,18 +18,25 @@ Conditions, keyed by a dot-separated field path of the item:
     {"$exists": true|false}        field present / absent
 
 Optional ``windows_build`` restricts a rule to OS builds, e.g. ">=26100".
+Optional ``windows_full_build`` is a list of ranges on build.revision (any one
+must hold), e.g. [">=26300.9711,<26300.10248"]. A rule with a build condition
+is not assessed when the build is unknown.
+
+A ``$version`` condition whose value cannot be read or parsed gives the
+outcome "needs review" instead of a match or a non-match.
 """
 
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator
 
 from appcompat.engine.compatibility.versions import VersionRangeError, satisfies, validate_spec
 
-TARGETS = ("installed_apps", "drivers", "services")
+TARGETS = ("installed_apps", "drivers", "kernel_drivers", "services")
 OPERATORS = {"$eq", "$ne", "$in", "$regex", "$version", "$exists"}
 MAX_REGEX = 200
 _PATH = re.compile(r"^[A-Za-z0-9_]+(\.[A-Za-z0-9_]+)*$")
@@ -42,11 +51,24 @@ class Rule(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     category: Literal["compatibility", "vulnerability", "stability", "performance"]
     severity: Literal["low", "medium", "high", "critical"]
-    target: Literal["installed_apps", "drivers", "services"]
+    target: Literal["installed_apps", "drivers", "kernel_drivers", "services"]
     match: dict[str, Any]
     windows_build: str | None = None
+    windows_full_build: list[str] | None = Field(default=None, min_length=1, max_length=20)
     reference: HttpUrl
     recommendation: str | None = Field(default=None, max_length=2000)
+    # Provenance, shown next to every finding.
+    source_title: str | None = Field(default=None, max_length=300)
+    status: Literal["open", "mitigated", "resolved"] | None = None
+    published: date | None = None
+    last_verified: date | None = None
+    rule_version: int = Field(default=1, ge=1)
+    notes: str | None = Field(default=None, max_length=2000)
+    # Conditions in the source that the collector cannot check, stated so a
+    # match is read as "may be affected", never as a diagnosis.
+    conditions_not_checked: list[str] = Field(default_factory=list, max_length=20)
+    # Set by the loader, not by the rule file.
+    pack: str = Field(default="user", max_length=120)
 
     @field_validator("match")
     @classmethod
@@ -63,6 +85,31 @@ class Rule(BaseModel):
             except VersionRangeError as exc:
                 raise ValueError(str(exc)) from exc
         return value
+
+    @field_validator("windows_full_build")
+    @classmethod
+    def _check_full_build(cls, value: list[str] | None) -> list[str] | None:
+        for spec in value or []:
+            try:
+                validate_spec(spec)
+            except VersionRangeError as exc:
+                raise ValueError(str(exc)) from exc
+        return value
+
+    def build_state(self, windows_build: int | None, full_build: str | None) -> str:
+        """ "applies", "not_applicable" (this build is outside the rule) or
+        "build_unknown" (the rule has a build condition and the build was not read)."""
+        if self.windows_build is not None:
+            if windows_build is None:
+                return "build_unknown"
+            if satisfies(str(windows_build), self.windows_build) is not True:
+                return "not_applicable"
+        if self.windows_full_build is not None:
+            if not full_build:
+                return "build_unknown"
+            if not any(satisfies(full_build, spec) is True for spec in self.windows_full_build):
+                return "not_applicable"
+        return "applies"
 
 
 def _regex(pattern: Any) -> re.Pattern[str]:
@@ -109,6 +156,12 @@ def value_at(item: Any, path: str) -> Any:
 
 
 def evaluate_condition(value: Any, condition: Any) -> bool:
+    return condition_state(value, condition) is True
+
+
+def condition_state(value: Any, condition: Any) -> bool | None:
+    """True or False, or None when a ``$version`` condition cannot be compared
+    because the value is missing or not a version (every other part held)."""
     if condition is None:
         return value is None
     if isinstance(condition, str):
@@ -125,41 +178,66 @@ def evaluate_condition(value: Any, condition: Any) -> bool:
         return False
     if "$regex" in condition and (value is None or not _regex(condition["$regex"]).search(str(value))):
         return False
-    # An unparseable version never matches: no finding without evidence.
+    if "$version" not in condition:
+        return True
+    # An unreadable version is never a match: no finding without evidence.
     version_text = None if value is None else str(value)
-    return not ("$version" in condition and satisfies(version_text, condition["$version"]) is not True)
+    return satisfies(version_text, condition["$version"])
 
 
-def _build_matches(windows_build: int | None, spec: str) -> bool:
-    return windows_build is not None and satisfies(str(windows_build), spec) is True
+ITEM_FIELDS = ("id", "name", "display_name", "version", "file_version", "publisher", "device", "provider")
+
+
+def match_state(rule: Rule, item: dict[str, Any]) -> tuple[bool | None, dict[str, Any]]:
+    evidence = {path: value_at(item, path) for path in rule.match}
+    states = [condition_state(evidence[path], cond) for path, cond in rule.match.items()]
+    if any(state is False for state in states):
+        return False, evidence
+    return (True if all(states) else None), evidence
+
+
+def _finding(
+    rule: Rule, item: dict[str, Any], evidence: dict[str, Any], outcome: str, build: Any
+) -> dict[str, Any]:
+    return {
+        "rule_id": rule.id,
+        "title": rule.title,
+        "category": rule.category,
+        "severity": rule.severity,
+        "target": rule.target,
+        "outcome": outcome,
+        "item": {k: item.get(k) for k in ITEM_FIELDS if k in item},
+        "evidence": evidence,
+        "windows_build": build,
+        "reference": str(rule.reference),
+        "recommendation": rule.recommendation,
+        "source_title": rule.source_title,
+        "status": rule.status,
+        "last_verified": rule.last_verified.isoformat() if rule.last_verified else None,
+        "conditions_not_checked": rule.conditions_not_checked,
+        "pack": rule.pack,
+    }
 
 
 def evaluate(
-    rules: list[Rule], inventories: dict[str, list[dict[str, Any]]], windows_build: int | None
+    rules: list[Rule],
+    inventories: dict[str, list[dict[str, Any]]],
+    windows_build: int | None,
+    full_build: str | None = None,
+    *,
+    include_needs_review: bool = False,
 ) -> list[dict[str, Any]]:
+    """Findings (outcome "match"), and with ``include_needs_review`` the items
+    whose identity matched but whose version could not be read."""
     findings: list[dict[str, Any]] = []
     for rule in rules:
-        if rule.windows_build is not None and not _build_matches(windows_build, rule.windows_build):
+        if rule.build_state(windows_build, full_build) != "applies":
             continue
         for item in inventories.get(rule.target, []):
-            evidence = {path: value_at(item, path) for path in rule.match}
-            if all(evaluate_condition(evidence[path], cond) for path, cond in rule.match.items()):
-                findings.append(
-                    {
-                        "rule_id": rule.id,
-                        "title": rule.title,
-                        "category": rule.category,
-                        "severity": rule.severity,
-                        "target": rule.target,
-                        "item": {
-                            k: item.get(k)
-                            for k in ("id", "name", "version", "publisher", "device", "provider")
-                            if k in item
-                        },
-                        "evidence": evidence,
-                        "windows_build": windows_build,
-                        "reference": str(rule.reference),
-                        "recommendation": rule.recommendation,
-                    }
-                )
+            state, evidence = match_state(rule, item)
+            build = full_build or windows_build
+            if state is True:
+                findings.append(_finding(rule, item, evidence, "match", build))
+            elif state is None and include_needs_review:
+                findings.append(_finding(rule, item, evidence, "needs_review", build))
     return findings

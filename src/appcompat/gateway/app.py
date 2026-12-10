@@ -22,7 +22,7 @@ from appcompat.engine.diff import COMPARABLE_KINDS, diff_snapshots, partial_sour
 from appcompat.gateway.security import LocalTrustMiddleware, allowed_hosts, allowed_origins
 from appcompat.storage.store import Store
 
-SNAPSHOT_KINDS = ("system_profile", "processes", "installed_apps", "drivers", "services")
+SNAPSHOT_KINDS = ("system_profile", "processes", "installed_apps", "drivers", "kernel_drivers", "services")
 STREAM_POLL_SECONDS = 1.0
 STREAM_HEARTBEAT_SECONDS = 15.0
 
@@ -103,6 +103,10 @@ def create_app(
     def drivers() -> dict[str, Any]:
         return _snapshot_response(store, "drivers")
 
+    @app.get("/api/kernel-drivers")
+    def kernel_driver_list() -> dict[str, Any]:
+        return _snapshot_response(store, "kernel_drivers")
+
     @app.get("/api/apps")
     def apps(
         q: Annotated[str | None, Query(max_length=100)] = None,
@@ -181,7 +185,7 @@ def create_app(
 
     @app.get("/api/compatibility")
     def compatibility() -> dict[str, Any]:
-        return {"data": compatibility_report(store, paths.data_dir / "rules")}
+        return {"data": compatibility_report(store, paths.data_dir / "rules", bundled=settings.bundled_rules)}
 
     @app.get("/api/audit")
     def audit(limit: Annotated[int, Query(ge=1, le=500)] = 100) -> dict[str, Any]:

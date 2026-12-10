@@ -7,11 +7,13 @@ from typing import Any
 _KEYS = {
     "installed_apps": ("id",),
     "drivers": ("device", "inf"),
+    "kernel_drivers": ("name",),
     "services": ("name",),
 }
 _TRACKED = {
     "installed_apps": ("version", "publisher"),
     "drivers": ("version", "provider", "date", "signed"),
+    "kernel_drivers": ("file_version", "start_type", "image", "company"),
     "services": ("status", "start_type", "executable"),
 }
 COMPARABLE_KINDS = tuple(_KEYS)
