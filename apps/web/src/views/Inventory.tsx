@@ -41,7 +41,7 @@ export function Applications() {
               <tr key={a.id}>
                 <td>{a.name}</td>
                 <td className="mono">{a.version ?? '—'}</td>
-                <td>{a.publisher ?? '—'}</td>
+                <td title={a.publisher ?? undefined}>{a.publisher_name ?? a.publisher ?? '—'}</td>
                 <td className="muted">
                   {a.source} · {a.scope}
                 </td>

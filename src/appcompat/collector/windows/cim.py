@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from appcompat.collector.windows.powershell import run_json
@@ -71,6 +72,29 @@ def parse_gpus(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return gpus
 
 
+_GUID_RE = re.compile(r"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$")
+_DN_PART_RE = re.compile(r'(?:^|,\s*)(CN|O)=("(?:[^"]|"")*"|[^,]*)')
+
+
+def publisher_name(distinguished_name: str | None) -> str | None:
+    """Readable publisher from a package's certificate subject: the
+    organisation (O=), else the common name (CN=) unless it is only a GUID.
+    Returns None when neither gives a name; the raw subject is kept as-is."""
+    if not distinguished_name:
+        return None
+    parts: dict[str, str] = {}
+    for key, raw in _DN_PART_RE.findall(distinguished_name):
+        if key not in parts:
+            value = raw.strip()
+            if value.startswith('"') and value.endswith('"'):
+                value = value[1:-1].replace('""', '"')
+            parts[key] = value
+    if parts.get("O"):
+        return parts["O"]
+    cn = parts.get("CN")
+    return cn if cn and not _GUID_RE.match(cn) else None
+
+
 def parse_appx(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
     apps = [
         {
@@ -80,6 +104,7 @@ def parse_appx(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "name": _text(r.get("Name")),
             "version": _text(r.get("Version")),
             "publisher": _text(r.get("Publisher")),
+            "publisher_name": publisher_name(_text(r.get("Publisher"))),
             "architecture": _text(r.get("Architecture")),
         }
         for r in rows

@@ -112,6 +112,22 @@ def test_appx_parsing() -> None:
     )
     assert apps[0]["source"] == "appx"
     assert apps[0]["id"] == "appx:Microsoft.WindowsTerminal_8wekyb3d8bbwe"
+    assert apps[0]["publisher_name"] is None
+
+
+@pytest.mark.parametrize(
+    ("subject", "name"),
+    [
+        ("CN=Contoso Ltd, O=Contoso Ltd, L=Redmond, S=Washington, C=US", "Contoso Ltd"),
+        ('CN="Fabrikam, Inc.", O="Fabrikam, Inc.", C=US', "Fabrikam, Inc."),
+        ('CN=Adatum, OU="Lightroom, Camera RAW", O=Adatum Inc., C=US', "Adatum Inc."),
+        ("CN=Northwind", "Northwind"),
+        ("CN=016713EF-7DA8-4030-B08D-554438EA778B", None),
+        (None, None),
+    ],
+)
+def test_appx_publisher_name(subject: str | None, name: str | None) -> None:
+    assert cim.publisher_name(subject) == name
 
 
 @pytest.mark.parametrize(
