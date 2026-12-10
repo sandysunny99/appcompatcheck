@@ -1,0 +1,59 @@
+"""Collectors run against the real test host. On a non-Windows host they
+must say so rather than produce Windows-looking data."""
+
+from __future__ import annotations
+
+import sys
+import time
+
+from appcompat.collector.metrics import MetricSampler
+from appcompat.collector.processes import ProcessSampler
+from appcompat.collector.runner import WINDOWS_ONLY, Collector
+from appcompat.collector.system import collect_system_profile
+from appcompat.config import Settings
+from appcompat.storage.store import Store
+
+
+def test_system_profile_reports_real_platform() -> None:
+    profile, _missing = collect_system_profile()
+    assert profile["platform"] == sys.platform
+    assert profile["memory"]["total_bytes"] > 0
+    assert profile["cpu"]["logical_cores"] >= 1
+    assert ("windows" in profile["os"]) == (sys.platform == "win32")
+
+
+def test_first_metric_sample_has_no_invented_rates() -> None:
+    sampler = MetricSampler()
+    first = sampler.sample()
+    assert first["cpu_percent"] is None
+    assert first["disk_read_bps"] is None
+    assert first["net_sent_bps"] is None
+    time.sleep(0.2)
+    second = sampler.sample()
+    assert second["cpu_percent"] is not None
+    assert 0 <= second["memory_percent"] <= 100
+
+
+def test_process_sample_excludes_command_lines() -> None:
+    sampler = ProcessSampler()
+    rows = sampler.sample(limit=10)
+    assert rows
+    assert all(r["cpu_percent"] is None for r in rows)  # first observation
+    assert all(
+        set(r)
+        == {"pid", "name", "executable", "status", "threads", "started_at", "cpu_percent", "memory_rss_bytes"}
+        for r in rows
+    )
+    again = sampler.sample(limit=10)
+    assert any(r["cpu_percent"] is not None for r in again)
+
+
+def test_run_once_records_health(store: Store) -> None:
+    Collector(store, Settings()).run_once()
+    state = {s["task"]: s for s in store.collector_state()}
+    assert state["metrics"]["last_success_at"] is not None
+    assert state["system_profile"]["last_success_at"] is not None
+    if sys.platform != "win32":
+        for task in ("installed_apps", "drivers", "services", "events"):
+            assert state[task]["last_error"] == WINDOWS_ONLY
+            assert store.latest_snapshot(task) is None
