@@ -169,3 +169,24 @@ def test_sse_stream_sends_stored_sample(client: TestClient, store: Store) -> Non
                 break
     sample = json.loads(lines[-1][len("data: ") :])
     assert sample["cpu_percent"] == 12.5
+
+
+def test_preupdate_check_is_read_only_and_validates_the_build(client: TestClient, store: Store) -> None:
+    store.save_snapshot(
+        "system_profile",
+        {"os": {"windows": {"build": 26300, "full_build": "26300.9000"}}},
+        platform="win32",
+        source="test",
+        collected_at=1.0,
+    )
+    response = client.get("/api/compatibility/preupdate", params={"build": "26300.9800"}, headers=AUTH)
+    assert response.status_code == 200
+    data = response.json()["data"]
+    assert data["current"]["windows_full_build"] == "26300.9000"
+    assert data["proposed"]["windows_full_build"] == "26300.9800"
+    assert "limits" in data
+    for bad in ["26H2", "../x", "26300.1.2", ""]:
+        assert (
+            client.get("/api/compatibility/preupdate", params={"build": bad}, headers=AUTH).status_code == 422
+        )
+    assert client.get("/api/compatibility/preupdate", params={"build": "26300"}).status_code == 401

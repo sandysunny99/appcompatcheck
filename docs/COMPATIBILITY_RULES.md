@@ -38,6 +38,27 @@ virtualization-based security is on) are listed in
 "may be affected", not as a diagnosis. Severity is AppCompatCheck's rating;
 Microsoft's status (open, mitigated, resolved) is shown separately.
 
+## Pre-update check
+
+The **Pre-update check** page (Investigate group), `GET /api/compatibility/preupdate?build=…`
+and the MCP tool `check_windows_update` answer one question: what would the
+loaded rules say about this computer at another Windows build?
+
+- **Input:** a build such as `26300.10248` (build and revision) or `26300`.
+  Anything else is rejected. Without the revision, rules with
+  `windows_full_build` ranges report "needs the full build" instead of
+  guessing.
+- **What it does:** evaluates every loaded rule twice against the inventory as
+  last collected, once at the stored build and once at the proposed one. It
+  lists findings that would be new, findings that would no longer match, and
+  each rule's applicability now and at the proposed build, with its reference.
+- **What it does not do:** it downloads, installs and changes nothing, and it
+  does not model what the update itself changes (new or removed drivers,
+  features, or known issues not yet in the rules). Every result carries that
+  limit, and a clean result is never presented as "safe to update".
+- Inventory from a Linux or macOS machine is never assessed, as for the main
+  report.
+
 ## Bundled pack (checked 2026-12-10)
 
 | Rule | Target and match | Builds | Microsoft status |

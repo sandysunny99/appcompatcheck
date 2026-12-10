@@ -2,7 +2,7 @@
 import type { DataSource } from '../adapters/source';
 import type { MetricSample, Snapshot, Status } from '../types';
 
-const empty = <T,>(): Snapshot<T> => ({ data: null, provenance: null });
+const empty = <T>(): Snapshot<T> => ({ data: null, provenance: null });
 
 export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
   const status: Status = {
@@ -44,6 +44,7 @@ export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
         findings: [],
         needs_review: [],
       }),
+    preUpdate: () => Promise.reject(new Error('preUpdate not faked in this test')),
     audit: () => Promise.resolve([]),
     ...overrides,
   };

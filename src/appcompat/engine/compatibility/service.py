@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from pathlib import Path
 from typing import Any
 
@@ -103,9 +104,31 @@ def _windows_build(store: Store) -> tuple[int | None, str | None]:
     return (build if isinstance(build, int) else None), (full if isinstance(full, str) else None)
 
 
-def compatibility_report(store: Store, rules_dir: Path, *, bundled: bool = True) -> dict[str, Any]:
+PROPOSED_BUILD = re.compile(r"^(\d{5})(?:\.(\d{1,6}))?$")
+
+
+def parse_proposed_build(text: str) -> tuple[int, str | None]:
+    """A proposed Windows build such as "26300" or "26300.10248". Raises
+    ValueError for anything else. Without a revision only the build number is
+    known, so rules that need the revision report "build_unknown"."""
+    m = PROPOSED_BUILD.match(text.strip())
+    if not m:
+        raise ValueError("Use a Windows build such as 26300 or 26300.10248")
+    build = int(m.group(1))
+    return build, (f"{build}.{int(m.group(2))}" if m.group(2) is not None else None)
+
+
+def compatibility_report(
+    store: Store,
+    rules_dir: Path,
+    *,
+    bundled: bool = True,
+    build_override: tuple[int, str | None] | None = None,
+) -> dict[str, Any]:
+    """The report for the stored inventory, at the stored Windows build or, with
+    ``build_override``, at a proposed build (the inventory stays as collected)."""
     rules, problems = load_all_rules(rules_dir, bundled=bundled)
-    build, full_build = _windows_build(store)
+    build, full_build = build_override if build_override is not None else _windows_build(store)
     inventories: dict[str, list[dict[str, Any]]] = {}
     sources: dict[str, Any] = {}
     for target in TARGETS:
@@ -196,4 +219,65 @@ def compatibility_report(store: Store, rules_dir: Path, *, bundled: bool = True)
         "rules": rule_rows,
         "findings": findings,
         "needs_review": needs_review,
+    }
+
+
+PREUPDATE_LIMITS = (
+    "This compares the loaded rules at the current and the proposed build against the inventory "
+    "as it was last collected. It does not install, download or change anything. It cannot know "
+    "what the update itself changes (new drivers, removed features, new known issues not yet in "
+    "the rules), so no finding at the proposed build is not evidence that the update is safe."
+)
+
+
+def _finding_key(f: dict[str, Any]) -> tuple[str, str, str]:
+    item = f.get("item") or {}
+    identity = item.get("id") or item.get("name") or item.get("device") or json.dumps(item, sort_keys=True)
+    return f["rule_id"], f["target"], str(identity)
+
+
+def preupdate_report(store: Store, rules_dir: Path, proposed: str, *, bundled: bool = True) -> dict[str, Any]:
+    """Read-only "what would the loaded rules say at this build" check."""
+    proposed_build = parse_proposed_build(proposed)
+    current = compatibility_report(store, rules_dir, bundled=bundled)
+    after = compatibility_report(store, rules_dir, bundled=bundled, build_override=proposed_build)
+    before_rules = {r["id"]: r for r in current["rules"]}
+    rules = [
+        {
+            "id": r["id"],
+            "title": r["title"],
+            "target": r["target"],
+            "severity": r["severity"],
+            "reference": r["reference"],
+            "current_applicability": before_rules.get(r["id"], {}).get("applicability"),
+            "proposed_applicability": r["applicability"],
+            "current_findings": before_rules.get(r["id"], {}).get("findings", 0),
+            "proposed_findings": r["findings"],
+            "proposed_needs_review": r["needs_review"],
+        }
+        for r in after["rules"]
+    ]
+    before_keys = {_finding_key(f) for f in current["findings"]}
+    after_keys = {_finding_key(f) for f in after["findings"]}
+    return {
+        "current": {
+            "windows_build": current["windows_build"],
+            "windows_full_build": current["windows_full_build"],
+            "outcome": current["outcome"],
+        },
+        "proposed": {
+            "windows_build": proposed_build[0],
+            "windows_full_build": proposed_build[1],
+            "outcome": after["outcome"],
+            "outcome_text": after["outcome_text"],
+        },
+        "rules_loaded": after["rules_loaded"],
+        "rule_problems": after["rule_problems"],
+        "coverage": after["coverage"],
+        "rules": rules,
+        "new_findings": [f for f in after["findings"] if _finding_key(f) not in before_keys],
+        "cleared_findings": [f for f in current["findings"] if _finding_key(f) not in after_keys],
+        "findings": after["findings"],
+        "needs_review": after["needs_review"],
+        "limits": PREUPDATE_LIMITS,
     }

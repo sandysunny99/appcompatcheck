@@ -256,6 +256,42 @@ export interface CompatibilityReport {
   needs_review: Finding[];
 }
 
+/** Read-only pre-update check: the loaded rules at a proposed build against the last collected inventory. */
+export interface PreUpdateReport {
+  current: {
+    windows_build: number | null;
+    windows_full_build: string | null;
+    outcome: CompatibilityReport['outcome'];
+  };
+  proposed: {
+    windows_build: number;
+    /** Null when only the build number was given; rules that need the revision are then "build_unknown". */
+    windows_full_build: string | null;
+    outcome: CompatibilityReport['outcome'];
+    outcome_text: string;
+  };
+  rules_loaded: number;
+  rule_problems: string[];
+  coverage: CoverageRow[];
+  rules: {
+    id: string;
+    title: string;
+    target: string;
+    severity: Finding['severity'];
+    reference: string;
+    current_applicability: RuleSummary['applicability'] | null;
+    proposed_applicability: RuleSummary['applicability'];
+    current_findings: number;
+    proposed_findings: number;
+    proposed_needs_review: number;
+  }[];
+  new_findings: Finding[];
+  cleared_findings: Finding[];
+  findings: Finding[];
+  needs_review: Finding[];
+  limits: string;
+}
+
 export interface SnapshotDiff {
   added: Record<string, unknown>[];
   removed: Record<string, unknown>[];

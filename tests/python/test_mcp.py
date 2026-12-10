@@ -23,6 +23,7 @@ EXPECTED_TOOLS = {
     "get_system_events",
     "compare_endpoint_snapshots",
     "get_compatibility_findings",
+    "check_windows_update",
 }
 
 
@@ -76,3 +77,13 @@ def test_compare_rejects_other_kinds(store: Store, paths: Paths, kind: str) -> N
     server = build_server(store, paths)
     with pytest.raises(ToolError, match="validation error"):
         call(server, "compare_endpoint_snapshots", {"kind": kind})
+
+
+def test_check_windows_update_is_audited_and_validated(store: Store, paths: Paths) -> None:
+    server = build_server(store, paths)
+    result = call(server, "check_windows_update", {"build": "26300.10248"})
+    assert result.structured_content["proposed"]["windows_full_build"] == "26300.10248"
+    assert "not evidence that the update is safe" in result.structured_content["limits"]
+    assert store.audit_entries(1)[0]["action"] == "tool.check_windows_update"
+    with pytest.raises(ToolError, match="validation error"):
+        call(server, "check_windows_update", {"build": "26300; del"})

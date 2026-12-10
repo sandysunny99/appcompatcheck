@@ -19,6 +19,7 @@ LLM itself and works fully without one.
 - Which applications crashed or hung this week? (`get_recent_crashes`)
 - What changed in installed apps or drivers recently? (`compare_endpoint_snapshots`)
 - Do any of my rules flag an installed application? (`get_compatibility_findings`)
+- Would the loaded rules flag anything if I moved to build 26300.10248? (`check_windows_update`; it installs nothing, and no finding does not mean the update is safe)
 
 ## Not yet supported
 Questions about file storage and duplicates, repositories and dependency

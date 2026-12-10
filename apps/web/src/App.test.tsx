@@ -8,7 +8,7 @@ import { Applications, KernelDrivers, Services } from './views/Inventory';
 import { Inspector } from './components/Inspector';
 import { InspectorContext, fieldLabel, fieldValue, type InspectorItem } from './lib/inspector';
 import { useMemo, useState } from 'react';
-import { Compatibility } from './views/Investigate';
+import { Compatibility, PreUpdate } from './views/Investigate';
 import { CommandCenter } from './views/CommandCenter';
 import { CommandPalette } from './components/CommandPalette';
 import { GatewayCheck } from './components/GatewayCheck';
@@ -441,5 +441,65 @@ describe('endpoint twin', () => {
     expect(await screen.findByRole('button', { name: 'Running' })).toBeTruthy();
     expect(screen.getByText(/WebGL is not available/)).toBeTruthy();
     expect(screen.getAllByText(/Not collected/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('pre-update check', () => {
+  it('checks a proposed build and states what a clean result does not mean', async () => {
+    const finding = {
+      rule_id: 'r1',
+      title: 'Fixture known issue',
+      category: 'compatibility',
+      severity: 'high' as const,
+      target: 'services',
+      outcome: 'match' as const,
+      item: { name: 'FixtureSvc' },
+      evidence: {},
+      reference: 'https://example.invalid/r1',
+      recommendation: null,
+      source_title: null,
+      status: null,
+      last_verified: null,
+      conditions_not_checked: [],
+      pack: 'bundled',
+    };
+    const asked: string[] = [];
+    const source = fakeSource({
+      preUpdate: (build) => {
+        asked.push(build);
+        return Promise.resolve({
+          current: { windows_build: 26300, windows_full_build: '26300.9000', outcome: 'no_match' },
+          proposed: {
+            windows_build: 26300,
+            windows_full_build: '26300.9800',
+            outcome: 'match',
+            outcome_text: 'Matches.',
+          },
+          rules_loaded: 1,
+          rule_problems: [],
+          coverage: [],
+          rules: [],
+          new_findings: [finding],
+          cleared_findings: [],
+          findings: [finding],
+          needs_review: [],
+          limits: 'No finding at the proposed build is not evidence that the update is safe.',
+        });
+      },
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <PreUpdate />
+      </DataSourceContext.Provider>,
+    );
+    const input = screen.getByRole('textbox', { name: 'Proposed Windows build' });
+    const button = screen.getByRole('button', { name: 'Check' });
+    fireEvent.change(input, { target: { value: '26H2' } });
+    expect((button as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(input, { target: { value: '26300.9800' } });
+    fireEvent.click(button);
+    expect(await screen.findByText('Fixture known issue')).toBeTruthy();
+    expect(screen.getByText(/not evidence that the update is safe/)).toBeTruthy();
+    expect(asked).toEqual(['26300.9800']);
   });
 });

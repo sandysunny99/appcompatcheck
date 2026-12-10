@@ -1,7 +1,7 @@
 # Feature implementation matrix
 
 Status of each capability in the next-generation brief (2026-12-10), checked
-against `main` at `daa9a68`. "Laptop" means the owner's Windows 11 laptop.
+against `main` at `daa9a68`, with rows updated as later PRs land. "Laptop" means the owner's Windows 11 laptop.
 
 The status column uses these values:
 
@@ -30,9 +30,9 @@ The status column uses these values:
 
 | Feature | Status | Where | Next step |
 | --- | --- | --- | --- |
-| Compatibility rules with references, build+UBR ranges, coverage, outcome states | Verified (4 rules, 0 matches on the laptop) | `engine/compatibility`, `rules/microsoft-release-health.json` | More verified rule packs. Pre-update simulator |
+| Compatibility rules with references, build+UBR ranges, coverage, outcome states | Verified (4 rules, 0 matches on the laptop) | `engine/compatibility`, `rules/microsoft-release-health.json` | More verified rule packs |
 | Snapshot comparison | Verified | `engine/diff.py` | Before and after views |
-| Pre-update compatibility simulator | Missing | — | Read-only: evaluate rules against a proposed build or version |
+| Pre-update compatibility check | CI only: loaded rules at a proposed build against the last inventory; page, API and MCP tool | `service.preupdate_report`, `PreUpdate.tsx` | Proposed application or driver versions (not built) |
 | Application version intelligence (latest, support, EOS) | Missing | — | Needs a verified source per product. No name-only matching |
 | Application dependency intelligence | Partial: declared service dependencies only | `lib/knowledgeGraph.ts` | Parent-child process edges (observed) |
 | Incident correlation and timeline | Missing | — | Group events and align them with recorded changes. No causal claims |
@@ -47,9 +47,9 @@ The status column uses these values:
 | Shell, tokens, command palette, status bar | Verified | `App.tsx`, `styles.css`, `components/` | Hierarchy pass on the Command Center |
 | History charts (uPlot) | Verified | `HistoryCharts.tsx`, `/api/metrics/history` | Event overlays, crosshair readout |
 | Resizable inspector | Verified | `Inspector.tsx`, `lib/inspector.ts` | Tabs for application profiles |
-| 3D Knowledge network | Verified (664 nodes, 726 relations on the laptop) | `KnowledgeNetwork.tsx`, `Graph3D.tsx` | Domain roots, search-to-node, path view, relation filters |
-| 3D Endpoint twin | Verified (5 layers) | `EndpointTwin.tsx`, `Twin3D.tsx` | Component model, focus camera, explode/collapse, fit/reset |
-| Cinematic motion (camera push-in, explode, traversal) | Missing | — | On-demand rendering only. Interruptible, and off under reduced motion |
+| 3D Knowledge network | Verified (664 nodes, 726 relations on the laptop); search-to-node, path view, group by type and relation filter in CI only (#18) | `KnowledgeNetwork.tsx`, `Graph3D.tsx`, `docs/KNOWLEDGE_GRAPH.md` | Domain roots are a layout option, not extra edges |
+| 3D Endpoint twin | Verified (5 layers); conceptual hardware view, focus, explode, fit, reset, full screen in CI only (#17) | `EndpointTwin.tsx`, `Twin3D.tsx`, `lib/twin.ts` | Frame-rate measurement on the laptop |
+| Cinematic motion (camera push-in, explode, traversal) | Partial: twin push-in and explode, network focus (#17, #18) | `docs/MOTION_STORYBOARD.md` | Branch expansion in the network |
 | Process tree view | Missing | — | Needs the parent PID, which is cheap through psutil |
 | Quality modes (performance, balanced, high) | Partial: 3D on/off and reduced motion only | `lib/prefs.ts` | Add after frame-rate measurement |
 
@@ -57,7 +57,7 @@ The status column uses these values:
 
 | Feature | Status | Where | Next step |
 | --- | --- | --- | --- |
-| Read-only MCP server, 12 tools, audit log | CI only (`.mcpb` built and validated in CI) | `mcp_server/server.py` | Install in Claude Desktop on the laptop (owner action) |
+| Read-only MCP server, 13 tools, audit log | CI only (`.mcpb` built and validated in CI) | `mcp_server/server.py` | Install in Claude Desktop on the laptop (owner action) |
 | Investigation workflow (plan, evidence, hypotheses, verification) | Partial: guidance in AI_INVESTIGATION.md, tools exist | `docs/AI_INVESTIGATION.md` | Report schema and an evidence-bundle tool |
 | Calling Claude from the app | Blocked: needs an API key, which is a paid service and an owner decision | — | Use Claude Desktop through MCP instead |
 | Personal ATLAS artifact integration | Blocked: the artifact cannot reach a loopback gateway without a tunnel, which is not allowed | `docs/ATLAS_INTEGRATION.md` | Re-check the installed-app capabilities |
