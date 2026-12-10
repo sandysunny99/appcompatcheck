@@ -82,6 +82,12 @@ Rules for the graph:
   warning to 1,000 kB for these two chunks. Splitting the force-graph stack
   into smaller chunks broke its class order at run time, so it is one
   chunk.
+- **Layout:** a weak pull towards the centre (`forceX/Y/Z`, strength 0.06,
+  from `d3-force-3d`) keeps small unconnected groups near the main one, so the
+  first view is not mostly empty space. The forces are set before the data is
+  handed over, because under reduced motion the whole layout runs at once.
+- **First view:** the camera fits all nodes once the layout stops, two frames
+  later, after the node objects have taken their positions.
 - **Copies:** the force engine writes positions into the objects it gets, so
   it receives copies. The graph model stays immutable.
 - **Labels:** the canvas shows no HTML tooltips. The hovered node's name is
