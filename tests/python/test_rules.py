@@ -130,3 +130,36 @@ def test_snapshot_diff() -> None:
     assert diff["changed"][0]["changes"] == {"version": {"before": "1", "after": "2"}}
     with pytest.raises(ValueError, match="cannot be compared"):
         diff_snapshots("processes", [], [])
+
+
+def test_driver_diff_uses_device_key_and_falls_back_for_old_snapshots() -> None:
+    from appcompat.engine.diff import diff_snapshots
+
+    a = {"device_key": "a", "device": "Bluetooth Peripheral Device", "inf": None, "version": None}
+    b = {"device_key": "b", "device": "Bluetooth Peripheral Device", "inf": None, "version": None}
+    c = {"device_key": "c", "device": "Bluetooth Peripheral Device", "inf": None, "version": None}
+    result = diff_snapshots("drivers", [a, b], [a, b, c])
+    assert len(result["added"]) == 1  # same name, still a distinct device
+    assert result["removed"] == []
+    legacy = [{"device": "Wi-Fi", "inf": "oem1.inf", "version": "1"}]
+    current = [{"device_key": "k", "device": "Wi-Fi", "inf": "oem1.inf", "version": "2"}]
+    mixed = diff_snapshots("drivers", legacy, current)
+    assert mixed["added"] == [] and mixed["removed"] == []
+    assert mixed["changed"][0]["changes"]["version"] == {"before": "1", "after": "2"}
+
+
+def test_diff_does_not_report_items_from_a_failed_source_as_removed() -> None:
+    from appcompat.engine.diff import diff_snapshots, partial_sources
+
+    before = [
+        {"id": "reg:a", "name": "A", "version": "1", "source": "registry"},
+        {"id": "appx:b", "name": "B", "version": "1", "source": "appx"},
+    ]
+    after = [{"id": "reg:a", "name": "A", "version": "2", "source": "registry"}]
+    skip = partial_sources([], ["appx: Get-AppxPackage failed"])
+    assert skip == {"appx"}
+    result = diff_snapshots("installed_apps", before, after, skip_sources=skip)
+    assert result["removed"] == []
+    assert result["skipped_sources"] == ["appx"]
+    assert result["changed"][0]["changes"]["version"]["after"] == "2"
+    assert len(diff_snapshots("installed_apps", before, after)["removed"]) == 1

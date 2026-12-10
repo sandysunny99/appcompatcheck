@@ -114,6 +114,8 @@ export interface ProcessRow {
 }
 
 export interface Driver {
+  /** Hash of the device instance ID (present in snapshots taken since 2.0.0a2). */
+  device_key?: string | null;
   device: string;
   device_class: string | null;
   version: string | null;
@@ -121,6 +123,8 @@ export interface Driver {
   manufacturer: string | null;
   signed: boolean | null;
   date: string | null;
+  /** False when Windows reported no INF, version or provider for the device. */
+  has_driver?: boolean;
 }
 
 export interface Service {
@@ -129,6 +133,10 @@ export interface Service {
   status: string | null;
   start_type: string | null;
   executable: string | null;
+  /** Registry flags; null when the service key could not be read, absent in older snapshots. */
+  delayed_start?: boolean | null;
+  trigger_start?: boolean | null;
+  depends_on?: string[] | null;
 }
 
 export interface SystemEvent {
@@ -167,6 +175,8 @@ export interface SnapshotDiff {
   added: Record<string, unknown>[];
   removed: Record<string, unknown>[];
   changed: { key: string; name: string | null; changes: Record<string, { before: unknown; after: unknown }> }[];
+  /** Sources that failed in either snapshot; their items are not counted as added or removed. */
+  skipped_sources?: string[];
 }
 
 export interface AuditEntry {

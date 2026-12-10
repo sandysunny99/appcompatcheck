@@ -18,7 +18,7 @@ from appcompat import __version__
 from appcompat.collector.runner import Collector
 from appcompat.config import Paths, Settings
 from appcompat.engine.compatibility.service import compatibility_report
-from appcompat.engine.diff import COMPARABLE_KINDS, diff_snapshots
+from appcompat.engine.diff import COMPARABLE_KINDS, diff_snapshots, partial_sources
 from appcompat.gateway.security import LocalTrustMiddleware, allowed_hosts, allowed_origins
 from appcompat.storage.store import Store
 
@@ -169,7 +169,12 @@ def create_app(
         if not old or not new or old["kind"] != kind or new["kind"] != kind:
             raise HTTPException(404, "Snapshot not found")
         return {
-            "data": diff_snapshots(kind, old["payload"], new["payload"]),
+            "data": diff_snapshots(
+                kind,
+                old["payload"],
+                new["payload"],
+                skip_sources=partial_sources(old.get("missing"), new.get("missing")),
+            ),
             "before": {"id": old["id"], "collected_at": old["collected_at"]},
             "after": {"id": new["id"], "collected_at": new["collected_at"]},
         }

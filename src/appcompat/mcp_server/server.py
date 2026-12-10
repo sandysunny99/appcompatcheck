@@ -17,7 +17,7 @@ from pydantic import Field
 from appcompat import __version__
 from appcompat.config import Paths
 from appcompat.engine.compatibility.service import compatibility_report
-from appcompat.engine.diff import diff_snapshots
+from appcompat.engine.diff import diff_snapshots, partial_sources
 from appcompat.storage.store import Store
 
 READ_ONLY = ToolAnnotations(
@@ -172,13 +172,19 @@ def build_server(store: Store, paths: Paths) -> MCPServer:
         before, after = store.snapshot_by_id(before_id), store.snapshot_by_id(after_id)
         if not before or not after or before["kind"] != kind or after["kind"] != kind:
             return {"error": "Snapshot not found"}
-        diff = diff_snapshots(kind, before["payload"], after["payload"])
+        diff = diff_snapshots(
+            kind,
+            before["payload"],
+            after["payload"],
+            skip_sources=partial_sources(before.get("missing"), after.get("missing")),
+        )
         return {
             "before": _provenance(before),
             "after": _provenance(after),
             "added": diff["added"][:MAX_ITEMS],
             "removed": diff["removed"][:MAX_ITEMS],
             "changed": diff["changed"][:MAX_ITEMS],
+            "skipped_sources": diff["skipped_sources"],
         }
 
     @server.tool(annotations=READ_ONLY)

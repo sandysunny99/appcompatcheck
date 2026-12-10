@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseSseChunk } from './sse';
-import { formatAge, formatBytes, formatEventSubject, formatPercent, formatRate, groupEvents, platformLabel } from './format';
+import { formatAge, formatBytes, formatEventSubject, formatPercent, formatRate, groupEvents, platformLabel, serviceStartLabel } from './format';
 
 describe('parseSseChunk', () => {
   it('parses complete events and keeps the partial remainder', () => {
@@ -46,5 +46,14 @@ describe('events', () => {
       ['HAL', 2, 5],
       ['NDIS', 1, 3],
     ]);
+  });
+});
+
+describe('services', () => {
+  it('labels start settings', () => {
+    expect(serviceStartLabel({ start_type: 'automatic', delayed_start: true, trigger_start: false })).toBe('automatic (delayed)');
+    expect(serviceStartLabel({ start_type: 'manual', delayed_start: false, trigger_start: true })).toBe('manual (trigger)');
+    expect(serviceStartLabel({ start_type: 'manual' })).toBe('manual');
+    expect(serviceStartLabel({ start_type: null })).toBe('—');
   });
 });

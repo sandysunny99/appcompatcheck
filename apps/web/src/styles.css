@@ -105,3 +105,5 @@ button:hover, button.active { border-color: var(--accent); }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 @media (max-width: 760px) { .shell { grid-template-columns: 1fr; } .sidebar { position: static; height: auto; } }
+.plain-list { columns: 3 220px; padding-left: 18px; margin: 8px 0 0; color: var(--text); }
+details.panel > summary { cursor: pointer; color: var(--muted); }

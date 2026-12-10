@@ -153,13 +153,25 @@ export function Changes() {
         ))}
       </div>
       <ErrorBox error={history.error ?? diff.error} />
-      {snaps.length < 2 ? (
-        <Empty>Changes appear once two different snapshots have been collected.</Empty>
-      ) : diff.data ? (
+      {history.data && snaps.length === 0 ? <Empty>No inventory of this kind has been collected yet.</Empty> : null}
+      {snaps.length === 1 && after ? (
+        <Empty>
+          No change observed. The inventory ({after.item_count} items) was first recorded {formatTime(after.collected_at)} and
+          was last checked {formatTime(after.last_seen_at)} with identical content.
+        </Empty>
+      ) : null}
+      {snaps.length < 2 ? null : diff.data ? (
         <>
           <p className="muted">
-            Comparing {formatTime(before?.collected_at)} with {formatTime(after?.collected_at)}.
+            Comparing {formatTime(before?.collected_at)} with {formatTime(after?.collected_at)}. The newer inventory was
+            last checked {formatTime(after?.last_seen_at)}. Items missing from a later inventory are listed as removed
+            only when that inventory was collected successfully.
           </p>
+          {diff.data.skipped_sources?.length ? (
+            <p className="muted">
+              Not compared because collection failed in one of the two inventories: {diff.data.skipped_sources.join(', ')}.
+            </p>
+          ) : null}
           <div className="grid three">
             <div className="panel">
               <h2>Added ({diff.data.added.length})</h2>
