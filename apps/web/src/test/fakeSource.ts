@@ -1,0 +1,34 @@
+/** In-memory DataSource for component tests only. Never imported by the app. */
+import type { DataSource } from '../adapters/source';
+import type { MetricSample, Snapshot, Status } from '../types';
+
+const empty = <T,>(): Snapshot<T> => ({ data: null, provenance: null });
+
+export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
+  const status: Status = {
+    version: 'test',
+    gateway_platform: 'linux',
+    collector_running: true,
+    tasks: [],
+    latest_metric_at: null,
+    snapshots: {},
+    settings: { approved_directories: [] },
+    data_dir: '/tmp/test',
+  };
+  return {
+    status: () => Promise.resolve(status),
+    system: () => Promise.resolve(empty()),
+    apps: () => Promise.resolve({ ...empty(), data: [], total: 0 }),
+    processes: () => Promise.resolve(empty()),
+    drivers: () => Promise.resolve(empty()),
+    services: () => Promise.resolve(empty()),
+    events: () => Promise.resolve([]),
+    metrics: () => Promise.resolve([] as MetricSample[]),
+    streamMetrics: () => new Promise<void>(() => undefined),
+    snapshotHistory: () => Promise.resolve([]),
+    compare: () => Promise.resolve({ added: [], removed: [], changed: [] }),
+    compatibility: () => Promise.resolve({ rules_loaded: 0, rule_problems: [], windows_build: null, findings: [] }),
+    audit: () => Promise.resolve([]),
+    ...overrides,
+  };
+}
