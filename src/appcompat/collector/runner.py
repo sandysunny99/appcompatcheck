@@ -34,6 +34,25 @@ class Task:
     next_due: float = field(default=0.0)
 
 
+RETENTION_INTERVAL = 3600.0
+
+
+def expected_intervals(settings: Settings) -> dict[str, float]:
+    """How often each task is scheduled, in seconds, before any battery slow-down."""
+    iv = settings.intervals
+    return {
+        "metrics": iv.metrics,
+        "processes": iv.processes,
+        "system_profile": iv.inventory,
+        "services": iv.services,
+        "installed_apps": iv.inventory,
+        "drivers": iv.inventory,
+        "kernel_drivers": iv.inventory,
+        "events": iv.events,
+        "retention": RETENTION_INTERVAL,
+    }
+
+
 class Collector:
     def __init__(self, store: Store, settings: Settings) -> None:
         self.store = store
@@ -52,7 +71,7 @@ class Collector:
             Task("drivers", iv.inventory, self.collect_drivers, windows_only=True),
             Task("kernel_drivers", iv.inventory, self.collect_kernel_drivers, windows_only=True),
             Task("events", iv.events, self.collect_events, windows_only=True),
-            Task("retention", 3600.0, self.apply_retention),
+            Task("retention", RETENTION_INTERVAL, self.apply_retention),
         ]
 
     # ---- tasks ---------------------------------------------------------
@@ -147,7 +166,12 @@ class Collector:
             return
         except Exception as exc:
             log.warning("collector task %s failed: %s", task.name, exc)
-            self.store.record_task(task.name, ok=False, duration_ms=0, error=redact_text(str(exc)))
+            self.store.record_task(
+                task.name,
+                ok=False,
+                duration_ms=(time.perf_counter() - started) * 1000,
+                error=redact_text(str(exc)),
+            )
         else:
             self.store.record_task(task.name, ok=True, duration_ms=(time.perf_counter() - started) * 1000)
         factor = self._battery_factor() if task.battery_sensitive else 1.0

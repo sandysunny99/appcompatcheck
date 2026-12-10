@@ -3,6 +3,7 @@ import { GatewayError } from './source';
 import { readSse } from '../lib/sse';
 import type {
   AuditEntry,
+  CollectorDiagnostics,
   CompatibilityReport,
   EventSummary,
   IncidentTimeline,
@@ -71,6 +72,8 @@ export class LocalApiSource implements DataSource {
     (await this.get<{ data: SnapshotDiff }>(`/api/compare/${encodeURIComponent(kind)}?before=${before}&after=${after}`))
       .data;
 
+  diagnostics = async (hours: number) =>
+    (await this.get<{ data: CollectorDiagnostics }>(`/api/collector/diagnostics?hours=${hours}`)).data;
   incidentTimeline = async (days: number) =>
     (await this.get<{ data: IncidentTimeline }>(`/api/incidents/timeline?days=${days}`)).data;
   compatibility = async () => (await this.get<{ data: CompatibilityReport }>('/api/compatibility')).data;

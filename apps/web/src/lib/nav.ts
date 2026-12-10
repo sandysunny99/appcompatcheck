@@ -28,7 +28,13 @@ export const NAV = [
       ['network', 'Knowledge network'],
     ],
   },
-  { group: 'System', items: [['settings', 'Privacy & settings']] },
+  {
+    group: 'System',
+    items: [
+      ['diagnostics', 'Collector diagnostics'],
+      ['settings', 'Privacy & settings'],
+    ],
+  },
 ] as const;
 
 export type Route = (typeof NAV)[number]['items'][number][0];

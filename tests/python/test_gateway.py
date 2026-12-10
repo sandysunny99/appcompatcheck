@@ -36,7 +36,7 @@ def test_api_requires_token(client: TestClient) -> None:
     ok = client.get("/api/status", headers=AUTH)
     assert ok.status_code == 200
     assert ok.headers["cache-control"] == "no-store"
-    assert ok.json()["api_level"] >= 5
+    assert ok.json()["api_level"] >= 6
 
 
 def test_dashboard_shell_is_revalidated_and_assets_are_immutable(
@@ -190,3 +190,12 @@ def test_preupdate_check_is_read_only_and_validates_the_build(client: TestClient
             client.get("/api/compatibility/preupdate", params={"build": bad}, headers=AUTH).status_code == 422
         )
     assert client.get("/api/compatibility/preupdate", params={"build": "26300"}).status_code == 401
+
+
+def test_collector_diagnostics(client: TestClient, store: Store) -> None:
+    store.record_task("metrics", ok=True, duration_ms=12.0)
+    data = client.get("/api/collector/diagnostics", params={"hours": 6}, headers=AUTH).json()["data"]
+    task = next(t for t in data["tasks"] if t["task"] == "metrics")
+    assert task["expected_interval_s"] == 5.0
+    assert task["runs_ok"] == 1
+    assert client.get("/api/collector/diagnostics", params={"hours": 999}, headers=AUTH).status_code == 422

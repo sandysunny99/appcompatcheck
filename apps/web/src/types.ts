@@ -60,6 +60,32 @@ export interface TaskState {
   last_error_at: number | null;
 }
 
+export interface CollectorRun {
+  task: string;
+  finished_at: number;
+  duration_ms: number;
+  ok: boolean;
+  error: string | null;
+}
+
+export interface TaskDiagnostics extends TaskState {
+  expected_interval_s: number | null;
+  freshness: 'fresh' | 'late' | 'never' | 'not_applicable' | 'unknown';
+  runs_ok: number;
+  runs_failed: number;
+  /** Measured durations of successful runs in the window; null when there were none. */
+  duration_ms: { p50: number; p95: number; max: number } | null;
+  recent: CollectorRun[];
+}
+
+export interface CollectorDiagnostics {
+  since: number;
+  until: number;
+  hours: number;
+  late_rule: string;
+  tasks: TaskDiagnostics[];
+}
+
 export interface SnapshotMeta {
   id: number;
   kind: string;

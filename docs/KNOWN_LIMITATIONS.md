@@ -41,3 +41,7 @@
   event less than 30 minutes apart form one incident. Inventory changes are
   only known to have happened between two snapshot times, and changes listed
   with an incident are not shown to have caused it.
+- **Database schema 2.** This version adds the `collector_runs` table to an
+  existing database automatically and changes nothing else. An older version
+  of AppCompatCheck refuses a database that a newer one has opened; go back to
+  the newer version, or start with a new data directory.

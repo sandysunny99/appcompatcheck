@@ -1,5 +1,6 @@
 import type {
   AuditEntry,
+  CollectorDiagnostics,
   CompatibilityReport,
   Driver,
   EventSummary,
@@ -40,6 +41,7 @@ export interface DataSource {
   snapshotHistory(kind: string): Promise<SnapshotMeta[]>;
   compare(kind: string, before: number, after: number): Promise<SnapshotDiff>;
   incidentTimeline(days: number): Promise<IncidentTimeline>;
+  diagnostics(hours: number): Promise<CollectorDiagnostics>;
   compatibility(): Promise<CompatibilityReport>;
   /** Read-only: the loaded rules at a proposed Windows build such as "26300.10248". */
   preUpdate(build: string): Promise<PreUpdateReport>;

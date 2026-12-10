@@ -66,3 +66,15 @@ CREATE TABLE IF NOT EXISTS audit_log (
   detail TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS audit_log_ts ON audit_log (ts);
+
+-- Added in schema 2: one row per collector run, kept per task up to a fixed
+-- count, for the diagnostics view. Only timings and redacted errors.
+CREATE TABLE IF NOT EXISTS collector_runs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  task TEXT NOT NULL,
+  finished_at REAL NOT NULL,
+  duration_ms REAL NOT NULL,
+  ok INTEGER NOT NULL,
+  error TEXT
+);
+CREATE INDEX IF NOT EXISTS collector_runs_task_time ON collector_runs (task, finished_at);

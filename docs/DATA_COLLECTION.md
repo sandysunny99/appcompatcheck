@@ -20,7 +20,9 @@ network destinations. `Win32_Product` is never queried (it can trigger MSI
 repairs).
 
 Retention: metrics 7 days, process snapshots 24 hours, other snapshots kept
-until the user deletes the database. Intervals and retention are in
+until the user deletes the database. Collector runs (source name, finish
+time, measured duration, success, redacted error text) are kept for the last
+500 runs of each source and feed the Collector diagnostics page. Intervals and retention are in
 `config.json`.
 
 Not yet implemented: file metadata for approved folders, GPU utilisation,
