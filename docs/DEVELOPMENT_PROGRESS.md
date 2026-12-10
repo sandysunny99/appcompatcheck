@@ -18,5 +18,6 @@
 | 13 | Knowledge graph and 3D views | Knowledge network and Endpoint twin done (docs/3D_VISUALIZATION_ARCHITECTURE.md); frame rate on real hardware not measured |
 | 15 | ATLAS 3.0 shell: design tokens, command palette, status bar, Command Center (docs/DESIGN_SYSTEM.md) | Done, including history charts (uPlot) and the resizable inspector |
 | 14 | Packaging and release (checksums, SBOM) | Not started |
+| 16 | Next-generation brief, phase 0: branch, PR and module reconciliation (BRANCH_RECONCILIATION.md, FILE_MODULE_INVENTORY.md, FEATURE_IMPLEMENTATION_MATRIX.md) | Done: every branch is merged; the matrix lists what is next |
 
 Commit history on the branch records each milestone.

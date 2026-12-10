@@ -1,0 +1,71 @@
+# Feature implementation matrix
+
+Status of each capability in the next-generation brief (2026-12-10), checked
+against `main` at `daa9a68`. "Laptop" means the owner's Windows 11 laptop.
+
+The status column uses these values:
+
+- **Verified:** implemented and checked on the laptop.
+- **CI only:** implemented, checked in CI and on the Windows runner, not on the laptop.
+- **Partial:** some of it is implemented.
+- **Missing:** not implemented.
+- **Blocked:** needs a runtime, credential or approval that is not available.
+- **Rejected:** not done, for security or performance reasons.
+
+## Platform and collection
+
+| Feature | Status | Where | Tests | Next step |
+| --- | --- | --- | --- | --- |
+| Local-first collector, SQLite, gateway, SSE | Verified | `src/appcompat/{collector,storage,gateway}` | pytest, Windows CI | Long-run memory and CPU measurement (PERFORMANCE_REPORT) |
+| Process sampling (CPU deltas, PID reuse, `perf_counter`) | Verified (1.75 s on the laptop) | `collector/processes.py` | `test_collectors_host.py` | Keep as is. No per-process status or thread queries |
+| Installed apps (registry, AppX, readable publishers) | Verified | `windows/registry.py`, `windows/cim.py` | parser tests | WinGet source and version intelligence (missing) |
+| Devices and PnP drivers (hashed identity, missing-driver state) | Verified | `windows/cim.py` | parser tests | — |
+| Kernel drivers (registry and file version) | Verified | `windows/kernel_drivers.py` | parser tests, Windows CI | — |
+| Services (flags, `DependOnService`) | Verified | `windows/services.py` | parser tests | — |
+| Event log (crashes, hangs, WER, System errors), true totals | Verified | `windows/events.py`, `Store.event_summary` | store and gateway tests | Correlation (missing) |
+| Per-source diagnostics (duration, freshness, failure) | Partial: stored and shown in the status bar and Command Center | `runner.py`, `/api/status` | gateway tests | A diagnostics view with history |
+| Battery, GPU utilisation, temperatures | Missing | — | — | Collect only through supported APIs. Never estimate |
+
+## Intelligence
+
+| Feature | Status | Where | Next step |
+| --- | --- | --- | --- |
+| Compatibility rules with references, build+UBR ranges, coverage, outcome states | Verified (4 rules, 0 matches on the laptop) | `engine/compatibility`, `rules/microsoft-release-health.json` | More verified rule packs. Pre-update simulator |
+| Snapshot comparison | Verified | `engine/diff.py` | Before and after views |
+| Pre-update compatibility simulator | Missing | — | Read-only: evaluate rules against a proposed build or version |
+| Application version intelligence (latest, support, EOS) | Missing | — | Needs a verified source per product. No name-only matching |
+| Application dependency intelligence | Partial: declared service dependencies only | `lib/knowledgeGraph.ts` | Parent-child process edges (observed) |
+| Incident correlation and timeline | Missing | — | Group events and align them with recorded changes. No causal claims |
+| Performance regression (baselines, EWMA, MAD, change points) | Missing | — | Needs days of laptop history first |
+| Vulnerability intelligence (OSV, NVD, KEV, EPSS) | Missing | — | Needs reliable product identities. Kept separate from compatibility |
+| Repository and supply-chain scanner | Missing (the legacy scanner is in history; see CODE_SALVAGE_MATRIX.md) | — | Scoped to user-approved folders. Never runs project code |
+
+## Interface
+
+| Feature | Status | Where | Next step |
+| --- | --- | --- | --- |
+| Shell, tokens, command palette, status bar | Verified | `App.tsx`, `styles.css`, `components/` | Hierarchy pass on the Command Center |
+| History charts (uPlot) | Verified | `HistoryCharts.tsx`, `/api/metrics/history` | Event overlays, crosshair readout |
+| Resizable inspector | Verified | `Inspector.tsx`, `lib/inspector.ts` | Tabs for application profiles |
+| 3D Knowledge network | Verified (664 nodes, 726 relations on the laptop) | `KnowledgeNetwork.tsx`, `Graph3D.tsx` | Domain roots, search-to-node, path view, relation filters |
+| 3D Endpoint twin | Verified (5 layers) | `EndpointTwin.tsx`, `Twin3D.tsx` | Component model, focus camera, explode/collapse, fit/reset |
+| Cinematic motion (camera push-in, explode, traversal) | Missing | — | On-demand rendering only. Interruptible, and off under reduced motion |
+| Process tree view | Missing | — | Needs the parent PID, which is cheap through psutil |
+| Quality modes (performance, balanced, high) | Partial: 3D on/off and reduced motion only | `lib/prefs.ts` | Add after frame-rate measurement |
+
+## AI, MCP and ATLAS
+
+| Feature | Status | Where | Next step |
+| --- | --- | --- | --- |
+| Read-only MCP server, 12 tools, audit log | CI only (`.mcpb` built and validated in CI) | `mcp_server/server.py` | Install in Claude Desktop on the laptop (owner action) |
+| Investigation workflow (plan, evidence, hypotheses, verification) | Partial: guidance in AI_INVESTIGATION.md, tools exist | `docs/AI_INVESTIGATION.md` | Report schema and an evidence-bundle tool |
+| Calling Claude from the app | Blocked: needs an API key, which is a paid service and an owner decision | — | Use Claude Desktop through MCP instead |
+| Personal ATLAS artifact integration | Blocked: the artifact cannot reach a loopback gateway without a tunnel, which is not allowed | `docs/ATLAS_INTEGRATION.md` | Re-check the installed-app capabilities |
+
+## Security
+
+| Item | Status |
+| --- | --- |
+| Loopback bind, token, Host and Origin checks, CSP, cache headers | CI only (gateway tests) |
+| Credentials in git history (admin password, SMTP, AUTH_SECRET) | Open: the owner must rotate them. History rewrite is not approved |
+| Gitleaks, OSV-Scanner, Semgrep, CodeQL, actionlint, zizmor | Run in CI on every PR. Gitleaks scans the working tree only; the known exposure in history is tracked above |
