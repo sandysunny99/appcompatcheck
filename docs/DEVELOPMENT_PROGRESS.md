@@ -16,7 +16,7 @@
 | 11 | Incident correlation timeline | Events collected; correlation not started |
 | 12 | Repository intelligence (SBOM, OSV) | Not started |
 | 13 | Knowledge graph and 3D views | Not started |
-| 15 | ATLAS 3.0 shell: design tokens, command palette, status bar, Command Center (docs/DESIGN_SYSTEM.md) | Done; resizable inspector not started |
+| 15 | ATLAS 3.0 shell: design tokens, command palette, status bar, Command Center (docs/DESIGN_SYSTEM.md) | Done, including history charts (uPlot) and the resizable inspector |
 | 14 | Packaging and release (checksums, SBOM) | Not started |
 
 Commit history on the branch records each milestone.

@@ -2,17 +2,22 @@ import { useDeferredValue, useState } from 'react';
 import { ErrorBox, Loading, NotCollected, PageHeader, ProvenanceNote } from '../components/common';
 import { useSource } from '../lib/context';
 import { formatBytes, formatPercent, serviceStartLabel } from '../lib/format';
+import { inspectable, useInspector } from '../lib/inspector';
 import { useAsync } from '../lib/useAsync';
 
 export function Applications() {
   const source = useSource();
+  const inspector = useInspector();
   const [query, setQuery] = useState('');
   const deferred = useDeferredValue(query.trim());
   const apps = useAsync(() => source.apps(deferred || undefined), [source, deferred]);
   const rows = apps.data?.data ?? [];
   return (
     <>
-      <PageHeader title="Installed applications" subtitle="From the Windows Uninstall registry keys and Store (AppX) packages." />
+      <PageHeader
+        title="Installed applications"
+        subtitle="From the Windows Uninstall registry keys and Store (AppX) packages."
+      />
       <input
         className="search"
         type="search"
@@ -38,7 +43,10 @@ export function Applications() {
           </thead>
           <tbody>
             {rows.map((a) => (
-              <tr key={a.id}>
+              <tr
+                key={a.id}
+                {...inspectable(inspector, { id: a.id, kind: 'Application', title: a.name, fields: { ...a } })}
+              >
                 <td>{a.name}</td>
                 <td className="mono">{a.version ?? '—'}</td>
                 <td title={a.publisher ?? undefined}>{a.publisher_name ?? a.publisher ?? '—'}</td>
@@ -58,6 +66,7 @@ export function Applications() {
 
 export function Processes() {
   const source = useSource();
+  const inspector = useInspector();
   const procs = useAsync(() => source.processes(), [source]);
   const rows = procs.data?.data ?? [];
   return (
@@ -87,7 +96,15 @@ export function Processes() {
           </thead>
           <tbody>
             {rows.map((p) => (
-              <tr key={p.pid}>
+              <tr
+                key={p.pid}
+                {...inspectable(inspector, {
+                  id: String(p.pid),
+                  kind: 'Process',
+                  title: p.name ?? `PID ${String(p.pid)}`,
+                  fields: { ...p },
+                })}
+              >
                 <td>{p.name ?? '—'}</td>
                 <td className="mono">{p.pid}</td>
                 <td>{formatPercent(p.cpu_percent)}</td>
@@ -111,6 +128,7 @@ function signedLabel(signed: boolean | null): string {
 
 export function Drivers() {
   const source = useSource();
+  const inspector = useInspector();
   const drivers = useAsync(() => source.drivers(), [source]);
   const rows = drivers.data?.data ?? [];
   // Older snapshots have no has_driver field: treat a row as a driver when any driver detail is present.
@@ -143,7 +161,15 @@ export function Drivers() {
           </thead>
           <tbody>
             {withDriver.map((d, i) => (
-              <tr key={d.device_key ?? `${d.device}-${String(i)}`}>
+              <tr
+                key={d.device_key ?? `${d.device}-${String(i)}`}
+                {...inspectable(inspector, {
+                  id: d.device_key ?? `${d.device}-${String(i)}`,
+                  kind: 'Device driver',
+                  title: d.device,
+                  fields: { ...d },
+                })}
+              >
                 <td>{d.device}</td>
                 <td className="muted">{d.device_class ?? '—'}</td>
                 <td className="mono">{d.version ?? '—'}</td>
@@ -159,9 +185,9 @@ export function Drivers() {
         <details className="panel">
           <summary>Devices without driver details ({withoutDriver.length})</summary>
           <p className="muted">
-            Windows listed these device instances without an INF file, driver version or provider. They are kept
-            so the inventory is complete; missing details here are not evidence of a fault. Devices that share a
-            name are separate instances.
+            Windows listed these device instances without an INF file, driver version or provider. They are kept so the
+            inventory is complete; missing details here are not evidence of a fault. Devices that share a name are
+            separate instances.
           </p>
           <ul className="plain-list">
             {withoutDriver.map((d, i) => (
@@ -183,14 +209,13 @@ const LOCATION_LABEL: Record<string, string> = {
 
 export function KernelDrivers() {
   const source = useSource();
+  const inspector = useInspector();
   const drivers = useAsync(() => source.kernelDrivers(), [source]);
   const [query, setQuery] = useState('');
   const q = useDeferredValue(query.trim().toLowerCase());
   const all = drivers.data?.data ?? [];
   const rows = all.filter(
-    (d) =>
-      !q ||
-      [d.name, d.display_name, d.image, d.company].some((v) => (v ?? '').toLowerCase().includes(q)),
+    (d) => !q || [d.name, d.display_name, d.image, d.company].some((v) => (v ?? '').toLowerCase().includes(q)),
   );
   return (
     <>
@@ -230,7 +255,15 @@ export function KernelDrivers() {
           </thead>
           <tbody>
             {rows.map((d) => (
-              <tr key={d.name}>
+              <tr
+                key={d.name}
+                {...inspectable(inspector, {
+                  id: d.name,
+                  kind: 'Kernel driver',
+                  title: d.display_name ?? d.name,
+                  fields: { ...d },
+                })}
+              >
                 <td>
                   {d.display_name ?? d.name}
                   {d.display_name && d.display_name !== d.name ? <div className="muted mono">{d.name}</div> : null}
@@ -257,6 +290,7 @@ const SERVICE_STATUSES = ['all', 'running', 'stopped', 'paused', 'start_pending'
 
 export function Services() {
   const source = useSource();
+  const inspector = useInspector();
   const services = useAsync(() => source.services(), [source]);
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState<string>('all');
@@ -321,7 +355,15 @@ export function Services() {
           </thead>
           <tbody>
             {rows.map((s) => (
-              <tr key={s.name}>
+              <tr
+                key={s.name}
+                {...inspectable(inspector, {
+                  id: s.name,
+                  kind: 'Service',
+                  title: s.display_name ?? s.name,
+                  fields: { ...s },
+                })}
+              >
                 <td className="mono">{s.name}</td>
                 <td>{s.display_name ?? '—'}</td>
                 <td>{s.status ?? '—'}</td>
@@ -337,4 +379,3 @@ export function Services() {
     </>
   );
 }
-

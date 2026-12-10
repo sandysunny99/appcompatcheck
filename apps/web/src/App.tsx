@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CommandPalette } from './components/CommandPalette';
 import { GatewayCheck } from './components/GatewayCheck';
+import { Inspector } from './components/Inspector';
+import { InspectorContext, type InspectorItem } from './lib/inspector';
 import { StatusBar } from './components/StatusBar';
 import { LocalApiSource } from './adapters/localApi';
 import { DataSourceContext } from './lib/context';
@@ -64,6 +66,17 @@ export function App() {
   const [token, setToken] = useState<string | null>(() => readTokenFromLocation());
   const [route, setRoute] = useState<Route>(currentRoute);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [inspected, setInspected] = useState<InspectorItem | null>(null);
+  const inspector = useMemo(
+    () => ({
+      item: inspected,
+      show: setInspected,
+      close: () => {
+        setInspected(null);
+      },
+    }),
+    [inspected],
+  );
   const source = useMemo(() => (token ? new LocalApiSource(token) : null), [token]);
 
   useEffect(() => {
@@ -82,6 +95,7 @@ export function App() {
   useEffect(() => {
     const onHash = () => {
       setRoute(currentRoute());
+      setInspected(null);
     };
     window.addEventListener('hashchange', onHash);
     return () => {
@@ -109,65 +123,70 @@ export function App() {
 
   return (
     <DataSourceContext.Provider value={source}>
-      <div className="shell">
-        <nav className="sidebar" aria-label="Main">
-          <div className="brand">
-            ATLAS <span>Intelligence</span>
-            <small>Powered by AppCompatCheck</small>
+      <InspectorContext.Provider value={inspector}>
+        <div className="shell">
+          <nav className="sidebar" aria-label="Main">
+            <div className="brand">
+              ATLAS <span>Intelligence</span>
+              <small>Powered by AppCompatCheck</small>
+            </div>
+            {NAV.map((group) => (
+              <div key={group.group} className="nav-group">
+                <div className="nav-title">{group.group}</div>
+                {group.items.map(([id, label]) => (
+                  <a key={id} href={`#/${id}`} aria-current={route === id ? 'page' : undefined}>
+                    {label}
+                  </a>
+                ))}
+              </div>
+            ))}
+          </nav>
+          <div className="main-col">
+            <header className="topbar">
+              <div className="crumbs">
+                {here?.group} / <strong>{here?.label}</strong>
+              </div>
+              <button
+                type="button"
+                className="palette-button"
+                onClick={() => {
+                  setPaletteOpen(true);
+                }}
+              >
+                Go to page… <kbd>Ctrl K</kbd>
+              </button>
+            </header>
+            <div className="main-body">
+              <main className="content">
+                <GatewayCheck />
+                {route === 'command-center' && <CommandCenter />}
+                {route === 'overview' && <Overview />}
+                {route === 'apps' && <Applications />}
+                {route === 'processes' && <Processes />}
+                {route === 'services' && <Services />}
+                {route === 'drivers' && <Drivers />}
+                {route === 'kernel-drivers' && <KernelDrivers />}
+                {route === 'incidents' && <Events />}
+                {route === 'changes' && <Changes />}
+                {route === 'compatibility' && <Compatibility />}
+                {route === 'settings' && <Settings onDisconnect={disconnect} />}
+              </main>
+              <Inspector />
+            </div>
           </div>
-          {NAV.map((group) => (
-            <div key={group.group} className="nav-group">
-              <div className="nav-title">{group.group}</div>
-              {group.items.map(([id, label]) => (
-                <a key={id} href={`#/${id}`} aria-current={route === id ? 'page' : undefined}>
-                  {label}
-                </a>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="main-col">
-          <header className="topbar">
-            <div className="crumbs">
-              {here?.group} / <strong>{here?.label}</strong>
-            </div>
-            <button
-              type="button"
-              className="palette-button"
-              onClick={() => {
-                setPaletteOpen(true);
-              }}
-            >
-              Go to page… <kbd>Ctrl K</kbd>
-            </button>
-          </header>
-          <main className="content">
-            <GatewayCheck />
-            {route === 'command-center' && <CommandCenter />}
-            {route === 'overview' && <Overview />}
-            {route === 'apps' && <Applications />}
-            {route === 'processes' && <Processes />}
-            {route === 'services' && <Services />}
-            {route === 'drivers' && <Drivers />}
-            {route === 'kernel-drivers' && <KernelDrivers />}
-            {route === 'incidents' && <Events />}
-            {route === 'changes' && <Changes />}
-            {route === 'compatibility' && <Compatibility />}
-            {route === 'settings' && <Settings onDisconnect={disconnect} />}
-          </main>
+          <StatusBar />
         </div>
-        <StatusBar />
-      </div>
-      {paletteOpen ? (
-        <CommandPalette
-          onClose={() => {
-            setPaletteOpen(false);
-          }}
-          onGo={(id) => {
-            window.location.hash = `#/${id}`;
-          }}
-        />
-      ) : null}
+        {paletteOpen ? (
+          <CommandPalette
+            onClose={() => {
+              setPaletteOpen(false);
+            }}
+            onGo={(id) => {
+              window.location.hash = `#/${id}`;
+            }}
+          />
+        ) : null}
+      </InspectorContext.Provider>
     </DataSourceContext.Provider>
   );
 }
