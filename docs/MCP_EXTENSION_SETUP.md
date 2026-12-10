@@ -21,12 +21,14 @@ Add to Claude Desktop's `claude_desktop_config.json`
 Restart Claude Desktop. The collector must have run at least once
 (`verify-collector.ps1`) for the tools to return data.
 
-## Option 2: `.mcpb` desktop extension (planned)
-Claude Desktop installs custom extensions from a `.mcpb` file (Settings →
-Extensions → Advanced settings → Install Extension). The package is built
-with `mcpb pack` from a directory containing `manifest.json`
-(<https://github.com/anthropics/mcpb>). Packaging is not done yet; see
-[DEVELOPMENT_PROGRESS.md](DEVELOPMENT_PROGRESS.md).
+## Option 2: `.mcpb` desktop extension (built, install untested)
+Build it with `uv run python integrations/desktop_extension/build.py --pack`
+or download the `appcompatcheck-mcpb` artifact from the "Package MCP
+extension" workflow run. Then in Claude Desktop: Settings → Extensions →
+Advanced settings → Install Extension…, and choose the `.mcpb` file. See
+[integrations/desktop_extension/README.md](../integrations/desktop_extension/README.md).
+The package validates and its server runs, but installing it in Claude
+Desktop has not been tested yet.
 
 ## Tools
 

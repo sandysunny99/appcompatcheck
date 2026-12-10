@@ -21,6 +21,21 @@ the pull request checks.
 | Python advisories | pip-audit on `uv export` | no known vulnerabilities |
 | npm advisories | `npm audit` (apps/web) | 0 vulnerabilities |
 
+## Windows (GitHub Actions `windows-2025`, commit 17a229a)
+
+| Check | Result |
+| --- | --- |
+| `uv run pytest -m "windows or not windows"` | 91 passed (includes the 5 Windows-only tests) |
+| `verify-collector.ps1` (collect every source once) | All 8 sources OK: drivers 690 ms, events 417 ms, installed_apps 483 ms, metrics 8 ms, processes 168 ms, services 175 ms, system_profile 687 ms |
+
+This is a hosted Windows Server image, not the owner's Windows 11 laptop.
+
+## MCP bundle
+`build.py --pack` produced `appcompatcheck-2.0.0-alpha.1.mcpb` (17 kB);
+`mcpb validate` passed; the unpacked bundle started with
+`uv run --directory <bundle> src/server.py` and listed 11 tools to the
+official MCP client.
+
 ## Manual end-to-end (Linux container)
 - `appcompat serve` with the collector: `/api/status` without token → 401;
   `Host: evil.example` → 403; with token → real profile of the container,

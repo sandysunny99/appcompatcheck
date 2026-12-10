@@ -46,7 +46,7 @@ markers = [
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-src = ["src", "tests/python"]
+src = ["src", "tests/python", "integrations"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF", "PL", "N"]

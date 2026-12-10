@@ -5,10 +5,10 @@
 | 0 | Preserve legacy (branch `legacy/appcompatcheck-v1`), audit, salvage matrix | Done |
 | 1 | Remove SaaS: auth, RBAC, tenancy, billing pages, email, Vercel, Pages, k8s, Docker, Redis, Postgres | Done |
 | 2 | Local-first foundation: config/token, SQLite store, CLI, CI (Python, web, Windows, security) | Done |
-| 3 | Windows collector: system, metrics, processes, apps (registry + AppX), drivers, GPUs, services, Event Log | Done; laptop validation pending |
+| 3 | Windows collector: system, metrics, processes, apps (registry + AppX), drivers, GPUs, services, Event Log | Done; all sources pass on the Windows Server 2025 CI runner; laptop validation pending |
 | 4 | Local gateway: REST, SSE, token/Host/Origin protection, dashboard | Done |
 | 5 | MCP server: 11 read-only tools, audit log | Done (config-file setup) |
-| 6 | `.mcpb` desktop extension package | Not started |
+| 6 | `.mcpb` desktop extension package | Built and validated in CI; install in Claude Desktop untested |
 | 7 | Compatibility intelligence: user rules with references, version ranges, snapshot diffs | Engine done; no external advisory feeds yet |
 | 8 | Approved-folder file intelligence (sizes, types, duplicates by hash) | Not started |
 | 9 | ATLAS integration and Claude installed-app tests | Design tokens shared; integration not started |

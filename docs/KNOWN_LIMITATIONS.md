@@ -6,7 +6,8 @@
 - **Claude installed app not tested.** Whether an installed artifact can reach
   the local MCP server (`host:` servers) or `127.0.0.1` is documented in part
   and unverified in practice.
-- **No `.mcpb` package yet.** MCP setup is by editing Claude Desktop's config.
+- **`.mcpb` install untested.** The package builds and validates, and its
+  server runs, but it has not been installed in Claude Desktop yet.
 - **No file intelligence.** Approved folders are configurable but nothing
   reads them yet, so ATLAS still relies on its static snapshot.
 - **No external advisory feeds.** Compatibility findings come only from

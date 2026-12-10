@@ -1,0 +1,49 @@
+{
+  "manifest_version": "0.4",
+  "name": "appcompatcheck",
+  "display_name": "AppCompatCheck (local endpoint data)",
+  "version": "@VERSION@",
+  "description": "Read-only access to system, application, driver, service, performance and incident data that the AppCompatCheck collector stored on this computer.",
+  "long_description": "Answers questions about this computer from data the local AppCompatCheck collector already stored in its SQLite database. All tools are read-only, size-limited and written to an audit log. There is no shell, SQL, file-system or network tool. The collector itself is installed separately from the AppCompatCheck repository.",
+  "author": { "name": "sandysunny99", "url": "https://github.com/sandysunny99" },
+  "repository": { "type": "git", "url": "https://github.com/sandysunny99/appcompatcheck" },
+  "homepage": "https://github.com/sandysunny99/appcompatcheck",
+  "documentation": "https://github.com/sandysunny99/appcompatcheck/blob/main/docs/MCP_EXTENSION_SETUP.md",
+  "license": "MIT",
+  "keywords": ["windows", "endpoint", "compatibility", "diagnostics", "local-first"],
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py"],
+      "env": { "APPCOMPAT_DATA_DIR": "${user_config.data_dir}" }
+    }
+  },
+  "user_config": {
+    "data_dir": {
+      "type": "directory",
+      "title": "AppCompatCheck data folder",
+      "description": "Folder holding appcompatcheck.db. Leave empty for the default (%LOCALAPPDATA%\\AppCompatCheck on Windows).",
+      "required": false,
+      "default": ""
+    }
+  },
+  "tools": [
+    { "name": "get_collector_status", "description": "Health of each collection source" },
+    { "name": "get_system_profile", "description": "Operating system, CPU, memory, disks and GPUs" },
+    { "name": "get_live_metrics", "description": "Latest CPU, memory, disk and network sample" },
+    { "name": "get_performance_history", "description": "Samples over the last N minutes" },
+    { "name": "list_running_processes", "description": "Top processes by memory" },
+    { "name": "list_installed_apps", "description": "Installed applications with versions" },
+    { "name": "get_driver_inventory", "description": "Drivers with versions and dates" },
+    { "name": "get_recent_crashes", "description": "Application crash and hang events" },
+    { "name": "get_system_events", "description": "Stored Windows events by category" },
+    { "name": "compare_endpoint_snapshots", "description": "What changed between two inventory snapshots" },
+    { "name": "get_compatibility_findings", "description": "Findings from the user's own compatibility rules" }
+  ],
+  "compatibility": {
+    "platforms": ["win32", "darwin", "linux"],
+    "runtimes": { "python": ">=3.12" }
+  }
+}
