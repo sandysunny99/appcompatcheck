@@ -24,6 +24,7 @@ EXPECTED_TOOLS = {
     "compare_endpoint_snapshots",
     "get_compatibility_findings",
     "check_windows_update",
+    "get_incident_timeline",
 }
 
 

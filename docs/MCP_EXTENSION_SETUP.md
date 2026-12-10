@@ -45,6 +45,7 @@ Desktop has not been tested yet.
 | `get_system_events` | Stored events by category | ≤30 days, ≤200 |
 | `compare_endpoint_snapshots` | Added/removed/changed apps, drivers or services | ≤200 per list |
 | `get_compatibility_findings` | Rule findings with evidence and reference | ≤200 |
+| `get_incident_timeline` | Events grouped into incidents, recorded inventory changes with their time windows, and the changes recorded in the 24 h before each incident (time only, not cause) | ≤200 per list |
 | `check_windows_update` | Pre-update check: the rules at a proposed build (`26300` or `26300.10248`) against the last collected inventory, compared with the current build. Changes nothing | ≤200 per list |
 
 All tools are annotated read-only and non-destructive, and every call is

@@ -8,7 +8,7 @@ import { Applications, KernelDrivers, Services } from './views/Inventory';
 import { Inspector } from './components/Inspector';
 import { InspectorContext, fieldLabel, fieldValue, type InspectorItem } from './lib/inspector';
 import { useMemo, useState } from 'react';
-import { Compatibility, PreUpdate } from './views/Investigate';
+import { Compatibility, Events, PreUpdate } from './views/Investigate';
 import { CommandCenter } from './views/CommandCenter';
 import { CommandPalette } from './components/CommandPalette';
 import { GatewayCheck } from './components/GatewayCheck';
@@ -501,5 +501,62 @@ describe('pre-update check', () => {
     expect(await screen.findByText('Fixture known issue')).toBeTruthy();
     expect(screen.getByText(/not evidence that the update is safe/)).toBeTruthy();
     expect(asked).toEqual(['26300.9800']);
+  });
+});
+
+describe('grouped incidents', () => {
+  it('lists repeated events as one incident with changes recorded before it, not as a cause', async () => {
+    const source = fakeSource({
+      incidentTimeline: () =>
+        Promise.resolve({
+          since: 0,
+          until: 100_000,
+          events_read: 3,
+          events_truncated: false,
+          gap_seconds: 1800,
+          lookback_seconds: 86400,
+          incidents: [
+            {
+              id: 'i1',
+              provider: 'Application Error',
+              event_id: 1000,
+              category: 'app_crash',
+              subject: null,
+              level: 'error',
+              count: 3,
+              first: 90_000,
+              last: 91_000,
+              event_ids: [1, 2, 3],
+              changes_before: ['installed_apps:1-2'],
+            },
+          ],
+          changes: [
+            {
+              id: 'installed_apps:1-2',
+              kind: 'installed_apps',
+              before_id: 1,
+              after_id: 2,
+              not_before: 80_000,
+              not_after: 85_000,
+              added: 1,
+              removed: 0,
+              changed: 0,
+              added_names: ['Fixture App'],
+              removed_names: [],
+              changed_names: [],
+              skipped_sources: [],
+            },
+          ],
+          note: 'Being close in time does not show that a change caused the incident.',
+        }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <Events />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Application Error · event 1000' })).toBeTruthy();
+    expect(screen.getAllByText('Applications: 1 added').length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/does not show that a change caused/).length).toBeGreaterThan(0);
   });
 });

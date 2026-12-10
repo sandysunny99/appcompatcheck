@@ -5,6 +5,7 @@ import type {
   AuditEntry,
   CompatibilityReport,
   EventSummary,
+  IncidentTimeline,
   MetricHistory,
   MetricSample,
   PreUpdateReport,
@@ -70,6 +71,8 @@ export class LocalApiSource implements DataSource {
     (await this.get<{ data: SnapshotDiff }>(`/api/compare/${encodeURIComponent(kind)}?before=${before}&after=${after}`))
       .data;
 
+  incidentTimeline = async (days: number) =>
+    (await this.get<{ data: IncidentTimeline }>(`/api/incidents/timeline?days=${days}`)).data;
   compatibility = async () => (await this.get<{ data: CompatibilityReport }>('/api/compatibility')).data;
   preUpdate = async (build: string) =>
     (await this.get<{ data: PreUpdateReport }>(`/api/compatibility/preupdate?build=${encodeURIComponent(build)}`)).data;

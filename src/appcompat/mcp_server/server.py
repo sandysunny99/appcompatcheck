@@ -18,6 +18,7 @@ from appcompat import __version__
 from appcompat.config import Paths, load_settings
 from appcompat.engine.compatibility.service import compatibility_report, preupdate_report
 from appcompat.engine.diff import diff_snapshots, partial_sources
+from appcompat.engine.incidents import incident_timeline
 from appcompat.storage.store import Store
 
 READ_ONLY = ToolAnnotations(
@@ -173,6 +174,17 @@ def build_server(store: Store, paths: Paths) -> MCPServer:
         """Stored Windows events (crashes, hangs, service failures, unexpected shutdowns, system errors)."""
         audit("get_system_events", days=days, category=category, limit=limit)
         return {"events": store.events(time.time() - days * 86400, category, limit)}
+
+    @server.tool(annotations=READ_ONLY)
+    def get_incident_timeline(days: Annotated[int, Field(ge=1, le=30)] = 7) -> dict[str, Any]:
+        """Stored Windows events grouped into incidents (same event repeating), the inventory
+        changes recorded between snapshots, and for each incident the changes recorded in the
+        24 hours before it started. Closeness in time is not evidence of cause."""
+        audit("get_incident_timeline", days=days)
+        report = incident_timeline(store, time.time(), days)
+        report["incidents"] = report["incidents"][:MAX_ITEMS]
+        report["changes"] = report["changes"][:MAX_ITEMS]
+        return report
 
     @server.tool(annotations=READ_ONLY)
     def compare_endpoint_snapshots(
