@@ -2,6 +2,7 @@ import type {
   AuditEntry,
   CompatibilityReport,
   Driver,
+  KernelDriver,
   InstalledApp,
   MetricSample,
   ProcessRow,
@@ -25,6 +26,7 @@ export interface DataSource {
   apps(query?: string): Promise<Snapshot<InstalledApp[]>>;
   processes(): Promise<Snapshot<ProcessRow[]>>;
   drivers(): Promise<Snapshot<Driver[]>>;
+  kernelDrivers(): Promise<Snapshot<KernelDriver[]>>;
   services(): Promise<Snapshot<Service[]>>;
   events(days: number, category?: string): Promise<SystemEvent[]>;
   metrics(minutes: number): Promise<MetricSample[]>;

@@ -222,3 +222,40 @@ def test_service_config_from_registry_values() -> None:
     }
     assert service_config({}, False) == {"delayed_start": False, "trigger_start": False, "depends_on": []}
     assert service_config({"DependOnService": "RpcSs"}, False)["depends_on"] == ["RpcSs"]
+
+
+def test_kernel_driver_paths_and_normalisation() -> None:
+    from appcompat.collector.windows import kernel_drivers as kd
+
+    root = "C:\\Windows"
+    assert kd.resolve_image_path("\\SystemRoot\\System32\\drivers\\acpi.sys", "ACPI", root) == (
+        "C:\\Windows\\System32\\drivers\\acpi.sys"
+    )
+    assert (
+        kd.resolve_image_path("system32\\DRIVERS\\x.sys", "x", root)
+        == "C:\\Windows\\system32\\DRIVERS\\x.sys"
+    )
+    assert kd.resolve_image_path("\\??\\C:\\Users\\exampleuser\\tool\\drv.sys", "drv", root) == (
+        "C:\\Users\\exampleuser\\tool\\drv.sys"
+    )
+    assert kd.resolve_image_path(None, "Beep", root) == "C:\\Windows\\System32\\drivers\\Beep.sys"
+    row = kd.normalize_driver(
+        "drv",
+        {
+            "Type": 1,
+            "Start": 3,
+            "ImagePath": "\\??\\C:\\Users\\exampleuser\\tool\\drv.sys",
+            "DisplayName": "@drv.sys,-1",
+        },
+        root,
+        {"present": True, "file_version": "3.1.16.0", "company": "Contoso"},
+    )
+    assert row is not None
+    assert row["image"] == "drv.sys"
+    assert row["location"] == "other"
+    assert row["start_type"] == "manual"
+    assert row["display_name"] is None
+    assert "exampleuser" not in repr(row)  # full paths are never stored
+    system = kd.normalize_driver("ACPI", {"Type": 1, "Start": 0}, root, {"present": True})
+    assert system is not None and system["location"] == "system_drivers" and system["start_type"] == "boot"
+    assert kd.normalize_driver("svc", {"Type": 16}, root, None) is None  # Win32 services are not drivers

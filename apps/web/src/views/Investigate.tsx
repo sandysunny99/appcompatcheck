@@ -3,6 +3,7 @@ import { Empty, ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
 import { formatEventSubject, formatTime, groupEvents } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
+import type { CoverageRow, Finding, RuleSummary } from '../types';
 
 /** Display a scalar field from inventory data; anything else shows as empty. */
 function text(value: unknown): string {
@@ -201,6 +202,92 @@ export function Changes() {
   );
 }
 
+const TARGET_LABEL: Record<string, string> = {
+  installed_apps: 'Applications',
+  drivers: 'Drivers & devices',
+  kernel_drivers: 'Kernel drivers',
+  services: 'Services',
+};
+
+const COVERAGE_LABEL: Record<CoverageRow['state'], string> = {
+  assessed: 'Assessed',
+  no_rules: 'Not assessed: no rules for this inventory',
+  not_collected: 'Not assessed: not collected on Windows',
+};
+
+const APPLICABILITY_LABEL: Record<RuleSummary['applicability'], string> = {
+  applies: 'Applies to this build',
+  not_applicable: 'Not for this Windows build',
+  build_unknown: 'Not assessed: Windows build unknown',
+  not_collected: 'Not assessed: inventory not collected',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  open: 'Open',
+  mitigated: 'Mitigated',
+  resolved: 'Resolved',
+};
+
+function SourceLink({ finding }: { finding: Pick<Finding, 'reference' | 'source_title' | 'last_verified'> }) {
+  const label = finding.source_title ?? 'source';
+  return (
+    <>
+      {finding.reference.startsWith('https://') ? (
+        <a href={finding.reference} target="_blank" rel="noreferrer noopener">
+          {label}
+        </a>
+      ) : (
+        finding.reference
+      )}
+      {finding.last_verified ? <div className="muted">checked {finding.last_verified}</div> : null}
+    </>
+  );
+}
+
+function FindingTable({ rows }: { rows: Finding[] }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          <th>Severity</th>
+          <th>Known issue</th>
+          <th>Item</th>
+          <th>Evidence</th>
+          <th>Source</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((f, i) => (
+          <tr key={`${f.rule_id}-${String(i)}`}>
+            <td>
+              <span className={`sev sev-${f.severity}`}>{f.severity}</span>
+              {f.status ? <div className="muted">{STATUS_LABEL[f.status] ?? f.status}</div> : null}
+            </td>
+            <td>
+              {f.title}
+              {f.recommendation ? <div className="muted">{f.recommendation}</div> : null}
+              {f.conditions_not_checked.length > 0 ? (
+                <div className="muted">
+                  Not checked by AppCompatCheck: {f.conditions_not_checked.join('; ')}
+                </div>
+              ) : null}
+            </td>
+            <td>{text(f.item.display_name ?? f.item.name ?? f.item.device)}</td>
+            <td className="mono">
+              {Object.entries(f.evidence)
+                .map(([k, v]) => `${k}=${v === null || v === undefined ? 'not read' : text(v)}`)
+                .join(', ')}
+            </td>
+            <td>
+              <SourceLink finding={f} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export function Compatibility() {
   const source = useSource();
   const report = useAsync(() => source.compatibility(), [source]);
@@ -209,69 +296,119 @@ export function Compatibility() {
     <>
       <PageHeader
         title="Compatibility"
-        subtitle="Findings from your own rules. Each rule must cite the advisory or release note it is based on."
+        subtitle="Known issues from cited rules: a small pack built by hand from Microsoft release-health pages, plus your own rule files. No match is not evidence of compatibility."
       />
       <ErrorBox error={report.error} />
       {data ? (
         <>
           <p className="muted">
             {data.rules_loaded} rule{data.rules_loaded === 1 ? '' : 's'} loaded
-            {data.windows_build ? ` · Windows build ${data.windows_build}` : ''}.
+            {data.windows_full_build
+              ? ` · Windows build ${data.windows_full_build}`
+              : data.windows_build
+                ? ` · Windows build ${String(data.windows_build)}`
+                : ' · Windows build not known'}
+            .
           </p>
           {data.rule_problems.length > 0 ? (
             <div className="error">
               Some rules were rejected:
-              <ul>{data.rule_problems.map((p) => <li key={p}>{p}</li>)}</ul>
+              <ul>
+                {data.rule_problems.map((p) => (
+                  <li key={p}>{p}</li>
+                ))}
+              </ul>
             </div>
           ) : null}
           {data.rules_loaded === 0 ? (
             <Empty>
-              No rules installed. Add JSON rule files to the rules folder in the data directory (see
-              docs/COMPATIBILITY_RULES.md). AppCompatCheck does not invent findings.
+              No rules loaded. Turn on the bundled rule pack in config.json or add JSON rule files to the rules folder
+              in the data directory (see docs/COMPATIBILITY_RULES.md). AppCompatCheck does not invent findings.
             </Empty>
-          ) : data.findings.length === 0 ? (
-            <Empty>No rule matched the current inventory.</Empty>
+          ) : data.outcome === 'match' || data.outcome === 'needs_review' ? (
+            <div className="notice">{data.outcome_text}</div>
           ) : (
-            <table>
-              <thead>
-                <tr>
-                  <th>Severity</th>
-                  <th>Finding</th>
-                  <th>Item</th>
-                  <th>Evidence</th>
-                  <th>Reference</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.findings.map((f, i) => (
-                  <tr key={`${f.rule_id}-${i}`}>
-                    <td>
-                      <span className={`sev sev-${f.severity}`}>{f.severity}</span>
-                    </td>
-                    <td>
-                      {f.title}
-                      {f.recommendation ? <div className="muted">{f.recommendation}</div> : null}
-                    </td>
-                    <td>{text(f.item.name ?? f.item.device)}</td>
-                    <td className="mono">
-                      {Object.entries(f.evidence)
-                        .map(([k, v]) => `${k}=${String(v)}`)
-                        .join(', ')}
-                    </td>
-                    <td>
-                      {f.reference.startsWith('https://') ? (
-                        <a href={f.reference} target="_blank" rel="noreferrer noopener">
-                          source
-                        </a>
-                      ) : (
-                        f.reference
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <Empty>{data.outcome_text}</Empty>
           )}
+          {data.findings.length > 0 ? (
+            <section>
+              <h2 className="section-title">Matches</h2>
+              <FindingTable rows={data.findings} />
+            </section>
+          ) : null}
+          {data.needs_review.length > 0 ? (
+            <section>
+              <h2 className="section-title">Needs review</h2>
+              <p className="muted">
+                The item matched a rule&apos;s name, but its version could not be read, so it was not counted as a match.
+              </p>
+              <FindingTable rows={data.needs_review} />
+            </section>
+          ) : null}
+          {data.coverage.length > 0 ? (
+            <section>
+              <h2 className="section-title">Coverage</h2>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Inventory</th>
+                    <th>State</th>
+                    <th>Items</th>
+                    <th>Rules applicable / loaded</th>
+                    <th>Matches</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.coverage.map((c) => (
+                    <tr key={c.target}>
+                      <td>{TARGET_LABEL[c.target] ?? c.target}</td>
+                      <td>{COVERAGE_LABEL[c.state]}</td>
+                      <td className="mono">{c.items ?? '—'}</td>
+                      <td className="mono">
+                        {c.rules_applicable} / {c.rules}
+                      </td>
+                      <td className="mono">
+                        {c.findings}
+                        {c.needs_review > 0 ? ` (+${String(c.needs_review)} to review)` : ''}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </section>
+          ) : null}
+          {data.rules.length > 0 ? (
+            <details className="panel">
+              <summary>Loaded rules ({data.rules.length})</summary>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Rule</th>
+                    <th>Pack</th>
+                    <th>Microsoft status</th>
+                    <th>On this computer</th>
+                    <th>Source</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rules.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        {r.title}
+                        <div className="muted mono">{r.id}</div>
+                      </td>
+                      <td className="muted">{r.pack}</td>
+                      <td>{r.status ? (STATUS_LABEL[r.status] ?? r.status) : '—'}</td>
+                      <td>{APPLICABILITY_LABEL[r.applicability]}</td>
+                      <td>
+                        <SourceLink finding={r} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </details>
+          ) : null}
         </>
       ) : null}
     </>

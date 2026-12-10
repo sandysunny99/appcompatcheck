@@ -50,3 +50,12 @@ def test_event_log_query_runs() -> None:
 
     events = read_events(7)
     assert isinstance(events, list)
+
+
+def test_kernel_drivers() -> None:
+    from appcompat.collector.windows.kernel_drivers import read_kernel_drivers
+
+    drivers = read_kernel_drivers()
+    assert len(drivers) > 50
+    assert any(d["file_version"] for d in drivers)
+    assert any(d["location"] == "system_drivers" for d in drivers)

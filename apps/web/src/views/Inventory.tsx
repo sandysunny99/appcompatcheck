@@ -175,6 +175,84 @@ export function Drivers() {
   );
 }
 
+const LOCATION_LABEL: Record<string, string> = {
+  system_drivers: 'System32\\drivers',
+  windows: 'Windows folder',
+  other: 'Outside the Windows folder',
+};
+
+export function KernelDrivers() {
+  const source = useSource();
+  const drivers = useAsync(() => source.kernelDrivers(), [source]);
+  const [query, setQuery] = useState('');
+  const q = useDeferredValue(query.trim().toLowerCase());
+  const all = drivers.data?.data ?? [];
+  const rows = all.filter(
+    (d) =>
+      !q ||
+      [d.name, d.display_name, d.image, d.company].some((v) => (v ?? '').toLowerCase().includes(q)),
+  );
+  return (
+    <>
+      <PageHeader
+        title="Kernel drivers"
+        subtitle="Kernel and file system drivers registered with Windows (Services registry key), with the version read from each driver file. Includes drivers that are not Plug and Play devices."
+      />
+      <ErrorBox error={drivers.error} />
+      {drivers.data && !drivers.data.provenance ? <NotCollected what="kernel driver inventory" /> : null}
+      {all.length > 0 ? (
+        <div className="filters">
+          <input
+            type="search"
+            placeholder="Filter by name, file or company"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+            }}
+            aria-label="Filter kernel drivers"
+          />
+          <span className="muted">
+            {rows.length} of {all.length}
+          </span>
+        </div>
+      ) : null}
+      {rows.length > 0 ? (
+        <table>
+          <thead>
+            <tr>
+              <th>Driver</th>
+              <th>File</th>
+              <th>Version</th>
+              <th>Company</th>
+              <th>Start</th>
+              <th>Location</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((d) => (
+              <tr key={d.name}>
+                <td>
+                  {d.display_name ?? d.name}
+                  {d.display_name && d.display_name !== d.name ? <div className="muted mono">{d.name}</div> : null}
+                </td>
+                <td className="mono">
+                  {d.image ?? '—'}
+                  {d.file_present === false ? <div className="muted">file not found</div> : null}
+                </td>
+                <td className="mono">{d.file_version ?? '—'}</td>
+                <td>{d.company ?? '—'}</td>
+                <td>{d.start_type ?? '—'}</td>
+                <td className="muted">{d.location ? (LOCATION_LABEL[d.location] ?? d.location) : '—'}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      <ProvenanceNote provenance={drivers.data?.provenance} />
+    </>
+  );
+}
+
 const SERVICE_STATUSES = ['all', 'running', 'stopped', 'paused', 'start_pending', 'stop_pending'] as const;
 
 export function Services() {

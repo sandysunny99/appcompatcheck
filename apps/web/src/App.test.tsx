@@ -4,7 +4,7 @@ import { readTokenFromLocation } from './App';
 import { DataSourceContext } from './lib/context';
 import { fakeSource } from './test/fakeSource';
 import { Overview } from './views/Overview';
-import { Applications } from './views/Inventory';
+import { Applications, KernelDrivers } from './views/Inventory';
 import { Compatibility } from './views/Investigate';
 
 afterEach(() => {
@@ -71,5 +71,75 @@ describe('views with no collected data', () => {
       </DataSourceContext.Provider>,
     );
     expect(await screen.findByText(/does not invent findings/)).toBeTruthy();
+  });
+
+  it('compatibility shows a match with its source, and says no match is not compatibility', async () => {
+    const base = await fakeSource().compatibility();
+    const finding = {
+      rule_id: 'example.rule',
+      title: 'Example known issue',
+      category: 'compatibility',
+      severity: 'medium' as const,
+      target: 'services',
+      outcome: 'match' as const,
+      item: { name: 'ExampleService' },
+      evidence: { name: 'ExampleService' },
+      reference: 'https://example.org/advisory',
+      recommendation: null,
+      source_title: 'Example advisory',
+      status: 'resolved' as const,
+      last_verified: '2026-12-10',
+      conditions_not_checked: ['A setting the collector cannot read'],
+      pack: 'user:example.json',
+    };
+    render(
+      <DataSourceContext.Provider
+        value={fakeSource({
+          compatibility: () =>
+            Promise.resolve({
+              ...base,
+              rules_loaded: 1,
+              outcome: 'match',
+              outcome_text: 'One or more known issues in the loaded rules match this computer.',
+              findings: [finding],
+            }),
+        })}
+      >
+        <Compatibility />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText('Example known issue')).toBeTruthy();
+    expect(screen.getByText('Example advisory').getAttribute('href')).toBe('https://example.org/advisory');
+    expect(screen.getByText(/Not checked by AppCompatCheck: A setting the collector cannot read/)).toBeTruthy();
+  });
+
+  it('compatibility with rules and no match does not claim compatibility', async () => {
+    const base = await fakeSource().compatibility();
+    render(
+      <DataSourceContext.Provider
+        value={fakeSource({
+          compatibility: () =>
+            Promise.resolve({
+              ...base,
+              rules_loaded: 3,
+              outcome: 'no_match',
+              outcome_text:
+                'No matching known issue in the currently loaded knowledge base. This is not evidence of compatibility: the rules cover only a few published issues.',
+            }),
+        })}
+      >
+        <Compatibility />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText(/not evidence of compatibility/)).toBeTruthy();
+  });
+
+  it('kernel drivers explain that nothing was collected', async () => {
+    render(
+      <DataSourceContext.Provider value={fakeSource()}>
+        <KernelDrivers />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText(/No kernel driver inventory collected yet/)).toBeTruthy();
   });
 });

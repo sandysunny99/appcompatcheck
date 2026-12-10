@@ -65,3 +65,19 @@ inventory is copied into this repository.
 
 ## ISS-08: exception text in API responses
 - **Fix:** rule-file problems now use fixed messages, and the details go to the server log. Collector errors pass through `redact_text`. This was a CodeQL `py/stack-trace-exposure` finding.
+
+## ISS-09: Windows CI failed on main after faster process sampling
+- **Root cause:** `time.monotonic()` advances about every 15.6 ms on Windows. Once a process sample took less than that, two back-to-back samples saw zero elapsed time, so every CPU % stayed empty (correctly: no rate without elapsed time).
+- **Fix:** elapsed time uses `time.perf_counter()` (#7).
+- **Tests:** `test_process_sample_excludes_command_lines` on the Windows runner; `test_process_cpu_from_cpu_time_delta` fakes the new clock.
+
+## ISS-10: "no finding" could read as "compatible"
+- **Root cause:** the Compatibility page showed "No rule matched the current inventory" with no word on what was checked, and there were no rules unless the user wrote them.
+- **Fix:** a small bundled rule pack built by hand from Microsoft release-health entries; coverage per inventory; applicability per rule (applies, not for this build, build unknown, not collected); the outcome "No matching known issue in the currently loaded knowledge base", with the note that this is not evidence of compatibility; "needs review" when a version cannot be read; inventory from Linux or macOS is never assessed. Details in `COMPATIBILITY_RULES.md`.
+- **Tests:** `test_bundled_pack_loads_and_every_rule_cites_microsoft`, `test_full_build_ranges_and_unknown_build`, `test_unreadable_version_is_needs_review_not_a_match`, `test_report_coverage_and_outcomes`, `test_user_rule_cannot_shadow_bundled_id`, `test_non_windows_inventory_is_not_assessed`, `test_bundled_rules_on_a_synthetic_windows_endpoint`.
+
+## ISS-11: drivers that are not Plug and Play devices were invisible
+- **Root cause:** `Win32_PnPSignedDriver` lists device driver packages only. Drivers such as `PxHlpa64.sys` or `inpoutx64.sys`, installed by applications as kernel services, never appeared, so no rule could check them.
+- **Fix:** a new read-only `kernel_drivers` source reads `HKLM\SYSTEM\CurrentControlSet\Services` (Type 1 or 2) and the version resource of each driver file. Only the file name and a folder category are stored, not the full path. New page "Kernel drivers", API `/api/kernel-drivers`, MCP tool `get_kernel_drivers`, and snapshot comparison.
+- **Tests:** `test_kernel_driver_paths_and_normalisation`, `test_kernel_drivers` (Windows runner).
+

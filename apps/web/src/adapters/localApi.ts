@@ -34,6 +34,7 @@ export class LocalApiSource implements DataSource {
   system = () => this.get<Awaited<ReturnType<DataSource['system']>>>('/api/system');
   processes = () => this.get<Awaited<ReturnType<DataSource['processes']>>>('/api/processes');
   drivers = () => this.get<Awaited<ReturnType<DataSource['drivers']>>>('/api/drivers');
+  kernelDrivers = () => this.get<Awaited<ReturnType<DataSource['kernelDrivers']>>>('/api/kernel-drivers');
   services = () => this.get<Awaited<ReturnType<DataSource['services']>>>('/api/services');
 
   apps = (query?: string) =>

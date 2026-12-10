@@ -1,0 +1,92 @@
+[
+  {
+    "id": "msrh.pxhlpa64-boot",
+    "rule_version": 1,
+    "title": "Windows might not start on devices with old versions of the PxHlpa64.sys driver",
+    "source_title": "Windows release health: Windows 11, version 26H2 known issues",
+    "category": "stability",
+    "severity": "high",
+    "status": "mitigated",
+    "published": "2026-12-07",
+    "last_verified": "2026-12-10",
+    "target": "kernel_drivers",
+    "match": {
+      "image": {"$regex": "^pxhlpa64\\.sys$"},
+      "file_version": {"$version": "<3.1.17"}
+    },
+    "windows_full_build": [">=26100,<26101", ">=26200,<26201", ">=26300,<26301"],
+    "reference": "https://learn.microsoft.com/en-us/windows/release-health/status-windows-11-26h2#5112msgdesc",
+    "recommendation": "Microsoft says PxHlpa64.sys version 3.1.16 or earlier is affected and 3.1.17 or later is not. The driver is installed by Adobe Photoshop Elements 9 or older versions of Roxio or Corel software. Update or uninstall that software, and install the December 2026 security update (KB5135566) or later. Read Microsoft's entry before acting.",
+    "conditions_not_checked": [
+      "Virtualization-based security (VBS) is enabled: the issue only applies when it is"
+    ],
+    "notes": "Originating update: KB5127936 (OS builds 26300.9818 and 26200.9818, 2026-10-28). Affected: Windows 11 26H2, 26H1, 25H2 and 24H2 (the 25H2 entry opened 2026-12-02); 26H1 is not matched because its build number was not verified. The 26H2 page says Mitigated; the 25H2 page said Confirmed (2026-12-02). The rule compares the file version resource with Microsoft's driver version. Severity is AppCompatCheck's rating, not Microsoft's."
+  },
+  {
+    "id": "msrh.sql-linked-server-26h2",
+    "rule_version": 1,
+    "title": "SQL Server linked server connections might remain open",
+    "source_title": "Windows release health: Windows 11, version 26H2 known issues",
+    "category": "compatibility",
+    "severity": "medium",
+    "status": "resolved",
+    "published": "2026-12-04",
+    "last_verified": "2026-12-10",
+    "target": "services",
+    "match": {
+      "name": {"$regex": "^(MSSQLSERVER|MSSQL\\$.+)$"}
+    },
+    "windows_full_build": [">=26300.9711,<26300.10248"],
+    "reference": "https://learn.microsoft.com/en-us/windows/release-health/status-windows-11-26h2#3721msgdesc",
+    "recommendation": "Microsoft resolved this in the December 2026 security update (KB5135566, OS build 26300.10248). Install it or a later update.",
+    "conditions_not_checked": [
+      "Linked server queries that use OLE DB providers (Microsoft names Oracle and PostgreSQL) are configured"
+    ],
+    "notes": "Originating update: KB5127648 (OS build 26300.9711, 2026-10-13). Resolved 2026-12-08. Matches the SQL Server database engine service (MSSQLSERVER or MSSQL$<instance>), not product names. Severity is AppCompatCheck's rating, not Microsoft's."
+  },
+  {
+    "id": "msrh.sql-linked-server-25h2",
+    "rule_version": 1,
+    "title": "SQL Server linked server connections might remain open",
+    "source_title": "Windows release health: Windows 11, version 25H2 known issues",
+    "category": "compatibility",
+    "severity": "medium",
+    "status": "open",
+    "published": "2026-11-11",
+    "last_verified": "2026-12-10",
+    "target": "services",
+    "match": {
+      "name": {"$regex": "^(MSSQLSERVER|MSSQL\\$.+)$"}
+    },
+    "windows_full_build": [">=26200.9711,<26201"],
+    "reference": "https://learn.microsoft.com/en-gb/windows/release-health/status-windows-11-25H2#3721msgdesc",
+    "recommendation": "Microsoft listed this as Confirmed for 25H2, with a mitigation for organizations through Microsoft Support for business and a fix planned. Check the entry for the current status.",
+    "conditions_not_checked": [
+      "Linked server queries that use OLE DB providers (Microsoft names Oracle and PostgreSQL) are configured"
+    ],
+    "notes": "Originating update: KB5127648 (OS build 26200.9711, 2026-10-13). The 25H2 page (last updated 2026-11-23) still said Confirmed, so this rule has no upper build bound. Severity is AppCompatCheck's rating, not Microsoft's."
+  },
+  {
+    "id": "msrh.inpoutx64-games",
+    "rule_version": 1,
+    "title": "Some games become unresponsive when certain drivers are present",
+    "source_title": "Windows release health: Windows 11, version 24H2 resolved issues",
+    "category": "compatibility",
+    "severity": "medium",
+    "status": "resolved",
+    "published": "2026-08-19",
+    "last_verified": "2026-12-10",
+    "target": "kernel_drivers",
+    "match": {
+      "image": {"$regex": "^inpoutx64\\.sys$"}
+    },
+    "windows_full_build": [">=26100.9168,<26101", ">=26200,<26201"],
+    "reference": "https://learn.microsoft.com/en-gb/windows/release-health/resolved-issues-windows-11-24h2#3731msgdesc",
+    "recommendation": "Microsoft resolved this with a block that prevents the inpoutx64 driver from loading. Install the latest Windows updates. Software that relies on this driver may stop working once it is blocked; check with its vendor.",
+    "conditions_not_checked": [
+      "One of the affected games is installed (Microsoft names ARC Raiders, MARVEL Tōkon: Fighting Souls and THE FINALS)",
+      "Drivers with file names similar to inpoutx64: only the exact name is matched"
+    ],
+    "notes": "Originating update: KB5121003 (OS build 26100.9168, 2026-08-11). Resolved 2026-08-26. Affected: Windows 11 25H2 and 24H2. For 25H2 the whole 26200 series is matched because its originating build was not verified. Severity is AppCompatCheck's rating, not Microsoft's."
+  }
+]

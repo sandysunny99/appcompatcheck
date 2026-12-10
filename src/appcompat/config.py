@@ -43,6 +43,9 @@ class Settings(BaseModel):
     # Folders the user approved for file metadata collection. Empty by default:
     # nothing on disk is read until the user adds a folder.
     approved_directories: list[str] = Field(default_factory=list)
+    # Load the rule pack shipped with AppCompatCheck (built by hand from
+    # Microsoft release-health pages) in addition to the user's own rules.
+    bundled_rules: bool = True
     # Extra Host header values to accept (for example a custom loopback alias).
     allowed_hosts: list[str] = Field(default_factory=list)
     # Extra browser origins allowed to call the API (exact match).

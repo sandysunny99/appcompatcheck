@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from appcompat.collector.metrics import MetricSampler
 from appcompat.collector.processes import ProcessSampler
 from appcompat.collector.system import collect_system_profile
-from appcompat.collector.windows import WindowsOnlyError, cim, events, registry, services
+from appcompat.collector.windows import WindowsOnlyError, cim, events, kernel_drivers, registry, services
 from appcompat.config import Settings
 from appcompat.privacy import redact_text
 from appcompat.storage.store import Store
@@ -50,6 +50,7 @@ class Collector:
             Task("services", iv.services, self.collect_services, windows_only=True),
             Task("installed_apps", iv.inventory, self.collect_apps, windows_only=True),
             Task("drivers", iv.inventory, self.collect_drivers, windows_only=True),
+            Task("kernel_drivers", iv.inventory, self.collect_kernel_drivers, windows_only=True),
             Task("events", iv.events, self.collect_events, windows_only=True),
             Task("retention", 3600.0, self.apply_retention),
         ]
@@ -108,6 +109,12 @@ class Collector:
         rows = cim.read_drivers()
         self.store.save_snapshot(
             "drivers", rows, platform=sys.platform, source="cim", collected_at=time.time()
+        )
+
+    def collect_kernel_drivers(self) -> None:
+        rows = kernel_drivers.read_kernel_drivers()
+        self.store.save_snapshot(
+            "kernel_drivers", rows, platform=sys.platform, source="registry+version", collected_at=time.time()
         )
 
     def collect_events(self) -> None:

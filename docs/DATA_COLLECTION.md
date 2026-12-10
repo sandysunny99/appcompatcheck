@@ -10,6 +10,7 @@ administrator rights.
 | System profile | Windows edition, version, build/UBR, architecture, CPU, memory, disks, GPUs, boot time | registry, psutil, CIM `Win32_VideoController` | 6 h and at start |
 | Installed applications | Name, version, publisher, install date, scope | registry Uninstall keys (HKLM 64/32-bit, HKCU) + `Get-AppxPackage` | 6 h and at start |
 | Drivers | Device, class, version, provider, date, signature, whether driver details exist, and a hashed device key (the instance ID itself is not stored) | CIM `Win32_PnPSignedDriver` | 6 h and at start |
+| Kernel drivers | Kernel and file system drivers registered with Windows, including non-Plug and Play ones: service name, display name, start type, driver file name and folder category (System32\drivers, Windows, other), whether the file exists, file version, company and product from the file's version resource | registry `HKLM\SYSTEM\CurrentControlSet\Services` (Type 1 or 2), `GetFileVersionInfo` (pywin32) | 6 h and at start |
 | Services | Name, display name, status, start type, binary file name; delayed-start and trigger-start flags and declared dependencies (registry, read-only) | psutil (Service Control Manager), `HKLM\SYSTEM\CurrentControlSet\Services` | 60 s |
 | Events | Application Error 1000, WER 1001, Application Hang 1002; System log critical/error | `Get-WinEvent`, last 14 days, max 500 per log per query | 5 min |
 

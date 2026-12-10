@@ -18,6 +18,7 @@ EXPECTED_TOOLS = {
     "list_running_processes",
     "list_installed_apps",
     "get_driver_inventory",
+    "get_kernel_drivers",
     "get_recent_crashes",
     "get_system_events",
     "compare_endpoint_snapshots",

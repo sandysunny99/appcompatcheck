@@ -15,7 +15,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from appcompat import __version__
-from appcompat.config import Paths
+from appcompat.config import Paths, load_settings
 from appcompat.engine.compatibility.service import compatibility_report
 from appcompat.engine.diff import diff_snapshots, partial_sources
 from appcompat.storage.store import Store
@@ -135,6 +135,24 @@ def build_server(store: Store, paths: Paths) -> MCPServer:
         return {"total": len(items), "drivers": items[:limit], "provenance": _provenance(snap)}
 
     @server.tool(annotations=READ_ONLY)
+    def get_kernel_drivers(
+        name: Annotated[str | None, Field(max_length=80)] = None,
+        limit: Annotated[int, Field(ge=1, le=MAX_ITEMS)] = 100,
+    ) -> dict[str, Any]:
+        """Non-PnP kernel and file-system drivers: image file name, file version, company, start type."""
+        audit("get_kernel_drivers", name=name, limit=limit)
+        snap = snapshot("kernel_drivers")
+        items = snap["payload"] if snap else []
+        if name:
+            q = name.lower()
+            items = [
+                d
+                for d in items
+                if q in str(d.get("name", "")).lower() or q in str(d.get("image", "")).lower()
+            ]
+        return {"total": len(items), "drivers": items[:limit], "provenance": _provenance(snap)}
+
+    @server.tool(annotations=READ_ONLY)
     def get_recent_crashes(
         days: Annotated[int, Field(ge=1, le=30)] = 7,
         limit: Annotated[int, Field(ge=1, le=100)] = 50,
@@ -158,7 +176,7 @@ def build_server(store: Store, paths: Paths) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     def compare_endpoint_snapshots(
-        kind: Annotated[str, Field(pattern=r"^(installed_apps|drivers|services)$")],
+        kind: Annotated[str, Field(pattern=r"^(installed_apps|drivers|kernel_drivers|services)$")],
         before_id: int | None = None,
         after_id: int | None = None,
     ) -> dict[str, Any]:
@@ -189,10 +207,17 @@ def build_server(store: Store, paths: Paths) -> MCPServer:
 
     @server.tool(annotations=READ_ONLY)
     def get_compatibility_findings() -> dict[str, Any]:
-        """Findings from the user's compatibility rules, each with its evidence and reference."""
+        """Known-issue findings from the loaded rules (bundled release-health pack and the
+        user's own), each with evidence, source and status, plus coverage. "no_match" means
+        no rule matched; it is not evidence of compatibility."""
         audit("get_compatibility_findings")
-        report = compatibility_report(store, paths.data_dir / "rules")
+        try:
+            bundled = load_settings(paths).bundled_rules
+        except (OSError, ValueError):
+            bundled = True
+        report = compatibility_report(store, paths.data_dir / "rules", bundled=bundled)
         report["findings"] = report["findings"][:MAX_ITEMS]
+        report["needs_review"] = report["needs_review"][:MAX_ITEMS]
         return report
 
     return server
