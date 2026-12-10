@@ -4,7 +4,10 @@ import { readTokenFromLocation } from './App';
 import { DataSourceContext } from './lib/context';
 import { fakeSource } from './test/fakeSource';
 import { Overview } from './views/Overview';
-import { Applications, KernelDrivers } from './views/Inventory';
+import { Applications, KernelDrivers, Services } from './views/Inventory';
+import { Inspector } from './components/Inspector';
+import { InspectorContext, fieldLabel, fieldValue, type InspectorItem } from './lib/inspector';
+import { useMemo, useState } from 'react';
 import { Compatibility } from './views/Investigate';
 import { CommandCenter } from './views/CommandCenter';
 import { CommandPalette } from './components/CommandPalette';
@@ -278,5 +281,78 @@ describe('views with no collected data', () => {
     ]);
     expect(summarize(history, 'cpu_avg')).toEqual({ min: 10, mean: 40, max: 50 });
     expect(summarize(history, 'memory_avg')).toBeNull();
+  });
+
+  it('opens a row in the inspector by keyboard, resizes it and closes it with Escape', async () => {
+    function Harness() {
+      const [item, setItem] = useState<InspectorItem | null>(null);
+      const api = useMemo(
+        () => ({
+          item,
+          show: setItem,
+          close: () => {
+            setItem(null);
+          },
+        }),
+        [item],
+      );
+      return (
+        <DataSourceContext.Provider
+          value={fakeSource({
+            services: () =>
+              Promise.resolve({
+                data: [
+                  {
+                    name: 'ExampleSvc',
+                    display_name: 'Example Service',
+                    status: 'running',
+                    start_type: 'automatic',
+                    executable: 'example.exe',
+                    depends_on: ['RpcSs'],
+                    delayed_start: null,
+                  },
+                ],
+                provenance: {
+                  snapshot_id: 1,
+                  collected_at: 0,
+                  last_seen_at: 0,
+                  platform: 'win32',
+                  source: 'test',
+                  missing: [],
+                },
+              }),
+          })}
+        >
+          <InspectorContext.Provider value={api}>
+            <Services />
+            <Inspector />
+          </InspectorContext.Provider>
+        </DataSourceContext.Provider>
+      );
+    }
+    render(<Harness />);
+    const cell = await screen.findByText('ExampleSvc');
+    const row = cell.closest('tr');
+    expect(row).toBeTruthy();
+    fireEvent.keyDown(row as HTMLElement, { key: 'Enter' });
+    const panel = screen.getByRole('complementary', { name: 'Details: Example Service' });
+    expect(panel.textContent).toContain('Depends on');
+    expect(panel.textContent).toContain('RpcSs');
+    expect(panel.textContent).toContain('Delayed start—'); // unreported stays a dash
+    expect(row?.getAttribute('aria-selected')).toBe('true');
+    const handle = screen.getByRole('separator', { name: 'Resize details panel' });
+    const before = Number(handle.getAttribute('aria-valuenow'));
+    fireEvent.keyDown(handle, { key: 'ArrowLeft' });
+    expect(Number(handle.getAttribute('aria-valuenow'))).toBe(before + 16);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('complementary')).toBeNull();
+  });
+
+  it('formats inspector values without inventing any', () => {
+    expect(fieldValue(null)).toBe('—');
+    expect(fieldValue([])).toBe('—');
+    expect(fieldValue(false)).toBe('No');
+    expect(fieldValue(0)).toBe('0');
+    expect(fieldLabel('memory_rss_bytes')).toBe('Memory RSS bytes');
   });
 });

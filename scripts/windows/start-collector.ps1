@@ -21,9 +21,16 @@ if (Test-Path $pidFile) {
 # a second one could not listen there and the browser would reach the old one.
 $listener = Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue | Select-Object -First 1
 if ($listener) {
-    $owner = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
-    Write-Warning "Port 8765 is already in use by $($owner.ProcessName) (PID $($listener.OwningProcess))."
-    Write-Host 'If that is an older AppCompatCheck, stop it with: Get-Process appcompat | Stop-Process'
+    $ownerId = $listener.OwningProcess
+    $owner = Get-CimInstance Win32_Process -Filter "ProcessId = $ownerId" -ErrorAction SilentlyContinue
+    Write-Warning "Port 8765 is already in use by $($owner.Name) (PID $ownerId)."
+    # The collector runs as python.exe under the appcompat launcher, so match the command line.
+    if ($owner -and $owner.CommandLine -match 'appcompat') {
+        Write-Host 'That is an older AppCompatCheck collector. Stop it, then run this script again:'
+        Write-Host "    Stop-Process -Id $ownerId"
+    } else {
+        Write-Host 'That is not AppCompatCheck. Close that program, then run this script again.'
+    }
     exit 1
 }
 

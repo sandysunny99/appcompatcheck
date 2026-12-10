@@ -68,7 +68,15 @@ The Live system page has history charts for CPU, memory, disk and network, drawn
 - **Colour:** CPU uses `--healthy`, memory and disk read use `--info`, and writes or sent traffic use `--accent`.
 - **Accessibility:** each chart has a text alternative with the lowest, mean and highest value for the period.
 
-Not built yet: a resizable inspector panel for row details.
+## Inspector
+
+The inspector shows every field the collector stored for one row. Rows on Applications, Processes, Services, Drivers and Kernel drivers open it.
+
+- **Open:** click a row, or focus it with Tab and press Enter or Space. The selected row gets the accent bar.
+- **Resize:** drag the panel's left edge, or focus the edge and use the Left and Right arrow keys (16 px a step, from 280 to 720 px). The edge is an ARIA separator, and the width is kept in local storage.
+- **Close:** press Escape or the close button. The panel also closes when you change page.
+- **Values:** values that were not reported show as —. `*_at` fields are shown in local time, and `*_bytes` fields in readable units with the exact byte count.
+- **Narrow windows:** the panel overlays the page instead of squeezing it.
 
 ## Command Center
 
