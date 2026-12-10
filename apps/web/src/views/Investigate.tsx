@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Empty, ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
-import { formatEventSubject, formatTime, groupEvents } from '../lib/format';
+import { formatEventSubject, formatTime } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 import type { CoverageRow, Finding, RuleSummary } from '../types';
 
@@ -26,6 +26,7 @@ export function Events() {
   const [days, setDays] = useState(7);
   const [category, setCategory] = useState('');
   const events = useAsync(() => source.events(days, category || undefined), [source, days, category]);
+  const summary = useAsync(() => source.eventSummary(days, category || undefined), [source, days, category]);
   return (
     <>
       <PageHeader title="Incidents" subtitle="Crashes, hangs and system errors from the Windows Event Log (messages are redacted)." />
@@ -61,12 +62,19 @@ export function Events() {
           </select>
         </label>
       </div>
-      <ErrorBox error={events.error} />
+      <ErrorBox error={events.error ?? summary.error} />
       <Loading show={events.loading && !events.data} />
       {events.data?.length === 0 ? <Empty>No stored events match. On non-Windows hosts the event log is not collected.</Empty> : null}
-      {events.data && events.data.length > 0 ? (
+      {summary.data && summary.data.total > 0 ? (
         <section className="panel">
           <h3>Most frequent</h3>
+          <p className="muted">
+            {summary.data.total} event{summary.data.total === 1 ? '' : 's'} in this period
+            {summary.data.critical ? `, ${String(summary.data.critical)} critical` : ''}.
+            {events.data && events.data.length < summary.data.total
+              ? ` The timeline below shows the latest ${String(events.data.length)}.`
+              : ''}
+          </p>
           <table>
             <thead>
               <tr>
@@ -78,17 +86,15 @@ export function Events() {
               </tr>
             </thead>
             <tbody>
-              {groupEvents(events.data)
-                .slice(0, 10)
-                .map((g) => (
-                  <tr key={g.key}>
-                    <td>{g.provider}</td>
-                    <td className="mono">{g.event_id}</td>
-                    <td>{g.category.replace(/_/g, ' ')}</td>
-                    <td className="mono">{g.count}</td>
-                    <td className="mono">{formatTime(g.last)}</td>
-                  </tr>
-                ))}
+              {summary.data.top.map((g) => (
+                <tr key={`${g.provider}|${String(g.event_id)}|${g.category}`}>
+                  <td>{g.provider}</td>
+                  <td className="mono">{g.event_id}</td>
+                  <td>{g.category.replace(/_/g, ' ')}</td>
+                  <td className="mono">{g.count}</td>
+                  <td className="mono">{formatTime(g.last)}</td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </section>

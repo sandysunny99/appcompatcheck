@@ -193,6 +193,28 @@ class Store:
         with self._connect() as conn:
             return [dict(r) for r in conn.execute(sql, params).fetchall()]
 
+    def event_summary(self, since: float, category: str | None = None, top: int = 10) -> dict[str, Any]:
+        """Exact totals over every stored event in the period (not a page of them),
+        plus the most frequent provider/event-id pairs."""
+        where = "WHERE time_created >= ?"
+        params: list[Any] = [since]
+        if category:
+            where += " AND category = ?"
+            params.append(category)
+        with self._connect() as conn:
+            total, critical = conn.execute(
+                f"SELECT COUNT(*), COALESCE(SUM(level = 'critical'), 0) FROM system_events {where}",  # noqa: S608
+                params,
+            ).fetchone()
+            # `where` is built from fixed text and ? placeholders only.
+            group_sql = (
+                "SELECT provider, event_id, category, COUNT(*) AS count, MAX(time_created) AS last"  # noqa: S608
+                f" FROM system_events {where}"
+                " GROUP BY provider, event_id, category ORDER BY count DESC, last DESC LIMIT ?"
+            )
+            groups = conn.execute(group_sql, [*params, top]).fetchall()
+        return {"total": total, "critical": critical, "top": [dict(g) for g in groups]}
+
     # ---- collector health ----------------------------------------------
     def record_task(self, task: str, *, ok: bool, duration_ms: float, error: str | None = None) -> None:
         now = time.time()

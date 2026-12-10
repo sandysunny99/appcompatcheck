@@ -1,6 +1,6 @@
 import { ErrorBox, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
-import { formatAge, formatTime, groupEvents, platformLabel } from '../lib/format';
+import { formatAge, formatTime, platformLabel } from '../lib/format';
 import { sourceHealth } from '../lib/health';
 import { useAsync } from '../lib/useAsync';
 import type { DataSource } from '../adapters/source';
@@ -43,15 +43,16 @@ export function CommandCenter() {
   const system = useAsync(() => source.system(), [source]);
   const status = useAsync(() => source.status(), [source]);
   const compat = useAsync(() => source.compatibility(), [source]);
-  const events = useAsync(() => source.events(INCIDENT_DAYS), [source]);
+  const events = useAsync(() => source.eventSummary(INCIDENT_DAYS), [source]);
   const changes = useAsync(() => recentChanges(source), [source]);
 
   const profile = system.data?.data;
   const platform = system.data?.provenance?.platform;
   const win = platform === 'win32' ? profile?.os.windows : undefined;
   const health = status.data ? sourceHealth(status.data.tasks) : null;
-  const groups = events.data ? groupEvents(events.data) : [];
-  const critical = events.data?.filter((e) => e.level === 'critical').length ?? 0;
+  const critical = events.data?.critical ?? 0;
+  const eventTask = status.data?.tasks.find((t) => t.task === 'events');
+  const eventLogCollected = Boolean(eventTask?.last_success_at);
   const report = compat.data;
 
   return (
@@ -181,16 +182,18 @@ export function CommandCenter() {
           </h2>
           {events.data ? (
             <>
-              <div className="cc-big">{events.data.length}</div>
-              <State tone={critical ? 'error' : events.data.length ? 'review' : 'healthy'}>
+              <div className="cc-big">{events.data.total}</div>
+              <State tone={critical ? 'error' : events.data.total ? 'review' : eventLogCollected ? 'healthy' : 'none'}>
                 {critical
                   ? `${String(critical)} critical`
-                  : events.data.length
+                  : events.data.total
                     ? 'Errors recorded'
-                    : 'No incidents recorded'}
+                    : eventLogCollected
+                      ? 'No incidents recorded'
+                      : 'Event log not collected yet'}
               </State>
-              {groups.slice(0, 3).map((g) => (
-                <div key={g.key} className="cc-line">
+              {events.data.top.slice(0, 3).map((g) => (
+                <div key={`${g.provider}|${String(g.event_id)}`} className="cc-line">
                   <span>
                     {g.provider} · event {g.event_id}
                   </span>

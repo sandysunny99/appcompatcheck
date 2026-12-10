@@ -204,4 +204,24 @@ describe('views with no collected data', () => {
     expect(await screen.findByText(/nothing here\s+is Windows endpoint data/)).toBeTruthy();
     expect(await screen.findByText('Linux 6.0')).toBeTruthy();
   });
+
+  it('command center shows the true incident total, not the size of a page', async () => {
+    render(
+      <DataSourceContext.Provider
+        value={fakeSource({
+          eventSummary: () =>
+            Promise.resolve({
+              total: 1234,
+              critical: 0,
+              top: [{ provider: 'Example-Provider', event_id: 20, category: 'system_error', count: 900, last: 1 }],
+            }),
+        })}
+      >
+        <CommandCenter />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText('1234')).toBeTruthy();
+    expect(screen.getByText('Example-Provider · event 20')).toBeTruthy();
+  });
 });
+

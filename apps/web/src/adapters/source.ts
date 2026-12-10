@@ -2,6 +2,7 @@ import type {
   AuditEntry,
   CompatibilityReport,
   Driver,
+  EventSummary,
   KernelDriver,
   InstalledApp,
   MetricSample,
@@ -29,6 +30,7 @@ export interface DataSource {
   kernelDrivers(): Promise<Snapshot<KernelDriver[]>>;
   services(): Promise<Snapshot<Service[]>>;
   events(days: number, category?: string): Promise<SystemEvent[]>;
+  eventSummary(days: number, category?: string): Promise<EventSummary>;
   metrics(minutes: number): Promise<MetricSample[]>;
   streamMetrics(onSample: (sample: MetricSample) => void, signal: AbortSignal): Promise<void>;
   snapshotHistory(kind: string): Promise<SnapshotMeta[]>;

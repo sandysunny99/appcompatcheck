@@ -24,6 +24,7 @@ export function fakeSource(overrides: Partial<DataSource> = {}): DataSource {
     kernelDrivers: () => Promise.resolve(empty()),
     services: () => Promise.resolve(empty()),
     events: () => Promise.resolve([]),
+    eventSummary: () => Promise.resolve({ total: 0, critical: 0, top: [] }),
     metrics: () => Promise.resolve([] as MetricSample[]),
     streamMetrics: () => new Promise<void>(() => undefined),
     snapshotHistory: () => Promise.resolve([]),

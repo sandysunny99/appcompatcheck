@@ -4,6 +4,7 @@ import { readSse } from '../lib/sse';
 import type {
   AuditEntry,
   CompatibilityReport,
+  EventSummary,
   MetricSample,
   SnapshotDiff,
   SnapshotMeta,
@@ -46,6 +47,11 @@ export class LocalApiSource implements DataSource {
     const params = new URLSearchParams({ days: String(days) });
     if (category) params.set('category', category);
     return (await this.get<{ data: SystemEvent[] }>(`/api/events?${params.toString()}`)).data;
+  };
+  eventSummary = async (days: number, category?: string) => {
+    const params = new URLSearchParams({ days: String(days) });
+    if (category) params.set('category', category);
+    return (await this.get<{ data: EventSummary }>(`/api/events/summary?${params.toString()}`)).data;
   };
 
   metrics = async (minutes: number) =>
