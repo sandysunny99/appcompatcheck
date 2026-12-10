@@ -1,32 +1,34 @@
 /* Graphite base, warm orange accent, teal/blue for telemetry. */
 :root {
-  --bg: #16181b;
-  --panel: #1f2226;
-  --panel-2: #262a2f;
-  --line: #33383e;
-  --text: #e8e6e3;
-  --muted: #9aa0a6;
-  --accent: #f28c28;
-  --teal: #2bb3a3;
-  --blue: #4c8dd6;
-  --danger: #e5534b;
-  --warn: #d9a521;
-  --radius: 8px;
+  /* Tokens shared with the ATLAS 4.0 artifact: one charcoal ramp, one orange accent,
+     teal/blue only for telemetry lines. Local fonts if installed, no font requests. */
+  --bg: #0d0f11;
+  --panel: #131517;
+  --panel-2: #191c1f;
+  --line: #2b2e33;
+  --text: #e7e8ea;
+  --muted: #a2a6ad;
+  --accent: #e89a62;
+  --teal: #5fb3a6;
+  --blue: #6f9fd8;
+  --danger: #d77979;
+  --warn: #d5b477;
+  --radius: 6px;
   color-scheme: dark;
-  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  font-size: 14px;
+  font-family: 'IBM Plex Sans', 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  font-size: 13.5px;
   line-height: 1.5;
 }
 
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 a { color: var(--accent); }
-code, .mono, pre { font-family: 'Cascadia Mono', Consolas, ui-monospace, monospace; font-size: 12.5px; }
+code, .mono, pre { font-family: 'IBM Plex Mono', 'Cascadia Mono', ui-monospace, Consolas, monospace; font-size: 12px; }
 pre { white-space: pre-wrap; background: var(--panel-2); padding: 10px; border-radius: 6px; overflow: auto; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
-.sidebar { background: #121417; border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+.sidebar { background: #0b0d0f; border-right: 1px solid var(--line); padding: 18px 12px; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 .brand { font-weight: 700; letter-spacing: 0.08em; margin: 0 8px 20px; }
 .brand span { color: var(--accent); }
 .brand small { display: block; font-weight: 400; letter-spacing: 0; color: var(--muted); font-size: 11px; }

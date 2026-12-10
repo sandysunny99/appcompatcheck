@@ -1,0 +1,58 @@
+# Test verification
+
+Results recorded on 2026-12-10 for branch
+`claude/appcompatcheck-v2-endpoint-intelligence`. Local runs were on a Linux
+container (not Windows); Windows results come from CI and are linked from
+the pull request checks.
+
+## Local (Linux container)
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Python lint | `uv run ruff check src tests`, `ruff format --check` | clean |
+| Python types | `uv run mypy` (strict) | no issues, 28 files |
+| Python tests | `uv run pytest` | 86 passed, 5 skipped (Windows-only) |
+| Web lint | `npm run lint` (typescript-eslint strictTypeChecked) | clean |
+| Web types | `npm run type-check` | clean |
+| Web tests | `npm test` (Vitest) | 9 passed |
+| Web build | `npm run build` | 243 kB JS (75 kB gzip) |
+| Workflows | actionlint 1.7.12, zizmor 1.33.1 | no findings |
+| Secrets | Gitleaks (working tree) | no leaks |
+| Python advisories | pip-audit on `uv export` | no known vulnerabilities |
+| npm advisories | `npm audit` (apps/web) | 0 vulnerabilities |
+
+## Manual end-to-end (Linux container)
+- `appcompat serve` with the collector: `/api/status` without token → 401;
+  `Host: evil.example` → 403; with token → real profile of the container,
+  labelled `linux`.
+- Dashboard in headless Chromium: live CPU/memory/disk/network over SSE,
+  Linux notice shown, Windows-only sources listed as "not collected", no
+  console errors.
+- MCP over stdio with the official client: 11 tools listed,
+  `get_live_metrics` returned the stored sample, an out-of-range `limit`
+  was rejected.
+
+## What the tests cover
+- Token creation, permissions and rotation; loopback-only configuration.
+- Store: schema version, snapshot de-duplication, retention, event
+  de-duplication, audit log.
+- Collectors on the real host: platform labelling, no invented rates on the
+  first sample, no command lines in process data.
+- Windows parsers with registry- and PowerShell-shaped inputs: Windows 11
+  naming from build, skipped system components/updates, JSON shapes,
+  driver/GPU/AppX parsing, event categories, redaction, query bounds.
+- Rules: version ranges, unparseable versions never match, invalid rules
+  rejected, mandatory reference, OS build gate.
+- Gateway: token, Host, Origin, security headers, empty store returns null
+  (not placeholders), snapshot diff, query bounds, SSE.
+- MCP: tool list, read-only annotations, no shell/SQL/file tools, limits,
+  audit entries.
+- Dashboard: SSE parsing, formatting of unmeasured values, token hand-over,
+  empty states for non-Windows hosts and missing rules.
+
+## Not yet verified
+- Windows 11 client hardware (owner's laptop): see
+  [WINDOWS_COLLECTOR.md](WINDOWS_COLLECTOR.md).
+- Claude Desktop installed app and `host:` MCP access: see
+  [ARTIFACT_CAPABILITY_MATRIX.md](ARTIFACT_CAPABILITY_MATRIX.md).
+- Collector resource overhead over hours, battery mode, sleep/resume.

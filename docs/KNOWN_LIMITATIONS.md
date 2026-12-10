@@ -1,0 +1,27 @@
+# Known limitations
+
+- **Not validated on the owner's Windows 11 laptop yet.** CI runs the
+  collectors on Windows Server 2025; client editions, battery behaviour and
+  sleep/resume still need a manual check.
+- **Claude installed app not tested.** Whether an installed artifact can reach
+  the local MCP server (`host:` servers) or `127.0.0.1` is documented in part
+  and unverified in practice.
+- **No `.mcpb` package yet.** MCP setup is by editing Claude Desktop's config.
+- **No file intelligence.** Approved folders are configurable but nothing
+  reads them yet, so ATLAS still relies on its static snapshot.
+- **No external advisory feeds.** Compatibility findings come only from
+  rules you install. Nothing checks Microsoft Release Health, NVD, OSV or
+  vendor notes automatically.
+- **Event coverage is narrow:** application crashes/hangs/WER and System
+  critical/error events. No Windows Update history or Reliability Monitor.
+- **GPU utilisation is not sampled**; only GPU model and driver.
+- `Win32_VideoController.AdapterRAM` caps at 4 GiB; larger GPUs are flagged
+  as capped instead of reported wrongly.
+- **Database not encrypted at rest**; rely on BitLocker. Software running as
+  the same user can read the token and database.
+- **Settings are edited in `config.json`**, not in the dashboard.
+- The collector runs only while its window is open; no service or autostart.
+- The collector and gateway are not signed binaries; they run from source
+  through uv.
+- Legacy secrets remain in git history until the owner rotates them (history
+  rewrite not approved).
