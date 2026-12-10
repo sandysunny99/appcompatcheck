@@ -186,4 +186,5 @@ with their evidence (up to 40, then a count). The 3D view is pointer-only
   console errors. Under reduced motion the focus view was in place 50 ms
   after the click.
 - **Not measured:** frame rate and GPU or CPU load on real hardware. No FPS
-  figure is claimed.
+  figure is claimed. Quality modes and the in-app frame-time measurement are
+  described in docs/PERFORMANCE.md; laptop results will be recorded there.

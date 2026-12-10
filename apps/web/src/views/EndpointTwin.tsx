@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { MeasureRow } from '../components/MeasureRow';
 import type { TwinHandle } from '../components/Twin3D';
 import { ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
@@ -6,7 +7,7 @@ import { platformLabel } from '../lib/format';
 import { useInspector } from '../lib/inspector';
 import { webglAvailable } from '../lib/knowledgeGraph';
 import { ROUTES } from '../lib/nav';
-import { prefersReducedMotion, read3dPref, write3dPref } from '../lib/prefs';
+import { prefersReducedMotion, read3dPref, readQualityPref, write3dPref } from '../lib/prefs';
 import {
   buildTwin,
   TONE_COLOR,
@@ -56,6 +57,7 @@ export function EndpointTwin() {
   const [exploded, setExploded] = useState(false);
   const [fullscreen, setFullscreen] = useState(false);
   const [reducedMotion] = useState(prefersReducedMotion);
+  const [quality] = useState(readQualityPref);
   const panel = useRef<HTMLElement>(null);
   const twin = useRef<TwinHandle>(null);
 
@@ -232,6 +234,7 @@ export function EndpointTwin() {
               onSelect={select}
               onHover={setHovered}
               reducedMotion={reducedMotion}
+              quality={quality}
             />
           </Suspense>
           {perspective === 'hardware' ? <p className="twin-note">Conceptual layout, not the physical board</p> : null}
@@ -249,6 +252,7 @@ export function EndpointTwin() {
           </ul>
         </section>
       ) : null}
+      {show3d ? <MeasureRow run={() => twin.current?.measure() ?? Promise.resolve(null)} /> : null}
 
       {!notWindows && (anyData || !loading) ? (
         <section className="panel">

@@ -17,6 +17,7 @@ import { fireEvent, within } from '@testing-library/react';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 import { EndpointTwin } from './views/EndpointTwin';
 import { Diagnostics } from './views/Diagnostics';
+import { Performance } from './views/Performance';
 
 afterEach(() => {
   cleanup();
@@ -639,5 +640,25 @@ describe('collector diagnostics', () => {
     expect(await screen.findByText('1.8 s / 2.4 s / 3.1 s')).toBeTruthy();
     expect(screen.getByText('Not collected on this platform')).toBeTruthy();
     expect(screen.getByText('10 / 1')).toBeTruthy();
+  });
+});
+
+describe('performance page', () => {
+  it('shows no numbers before a measurement and keeps the chosen quality', async () => {
+    localStorage.clear();
+    render(
+      <DataSourceContext.Provider value={fakeSource()}>
+        <Performance />
+      </DataSourceContext.Provider>,
+    );
+    expect(screen.getByText('No measurements in this browser yet.')).toBeTruthy();
+    expect(screen.queryByRole('table')).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: /Low/ }));
+    expect(localStorage.getItem('atlas.quality')).toBe('low');
+    fireEvent.click(screen.getByRole('button', { name: 'Measure gateway' }));
+    const table = await screen.findByRole('table');
+    expect(within(table).getByText('Applications')).toBeTruthy();
+    expect(within(table).getAllByRole('row')).toHaveLength(7);
+    localStorage.clear();
   });
 });

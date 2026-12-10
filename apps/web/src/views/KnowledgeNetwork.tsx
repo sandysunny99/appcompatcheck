@@ -1,4 +1,6 @@
-import { lazy, Suspense, useDeferredValue, useMemo, useState } from 'react';
+import { lazy, Suspense, useDeferredValue, useMemo, useRef, useState } from 'react';
+import type { GraphHandle } from '../components/Graph3D';
+import { MeasureRow } from '../components/MeasureRow';
 import { ErrorBox, Loading, PageHeader } from '../components/common';
 import { NodePicker } from '../components/NodePicker';
 import { useSource } from '../lib/context';
@@ -16,7 +18,7 @@ import {
   type NodeKind,
   type Relation,
 } from '../lib/knowledgeGraph';
-import { prefersReducedMotion, read3dPref, write3dPref } from '../lib/prefs';
+import { prefersReducedMotion, read3dPref, readQualityPref, write3dPref } from '../lib/prefs';
 import { useAsync } from '../lib/useAsync';
 import type { Snapshot } from '../types';
 
@@ -48,6 +50,8 @@ export function KnowledgeNetwork() {
   const [want3d, setWant3d] = useState(read3dPref);
   const [webgl] = useState(webglAvailable);
   const [reducedMotion] = useState(prefersReducedMotion);
+  const [quality] = useState(readQualityPref);
+  const graphView = useRef<GraphHandle>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hovered, setHovered] = useState<GraphNode | null>(null);
   const [query, setQuery] = useState('');
@@ -271,6 +275,8 @@ export function KnowledgeNetwork() {
         <section className="graph-panel" aria-label="3D knowledge network">
           <Suspense fallback={<div className="graph-canvas loading">Loading 3D view…</div>}>
             <Graph3D
+              ref={graphView}
+              quality={quality}
               graph={graph}
               selectedId={selectedId}
               onSelect={select}
@@ -299,6 +305,7 @@ export function KnowledgeNetwork() {
           </ul>
         </section>
       ) : null}
+      {show3d ? <MeasureRow run={() => graphView.current?.measure() ?? Promise.resolve(null)} /> : null}
 
       {graph.links.length > 0 ? (
         <section className="panel">

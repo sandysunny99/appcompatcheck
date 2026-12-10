@@ -12,7 +12,7 @@
 | 7 | Compatibility intelligence: rules with references, version and full-build ranges, provenance, coverage and outcome states, snapshot diffs; bundled pack of 4 rules from Microsoft release health; kernel-driver inventory | Done (3.0 slice 2); no automatic advisory feeds |
 | 8 | Approved-folder file intelligence (sizes, types, duplicates by hash) | Not started |
 | 9 | ATLAS integration and Claude installed-app tests | Design tokens shared; integration not started |
-| 10 | Performance intelligence (baselines, EWMA, change points) | Not started |
+| 10 | Performance intelligence (baselines, EWMA, change points) | Not started; quality modes and in-app measurement of 3D frame times and gateway response time done (docs/PERFORMANCE.md), laptop results pending |
 | 11 | Incident correlation timeline | Grouped incidents with changes recorded before them, by time only (docs/INCIDENT_TIMELINE.md); no causal claims |
 | 12 | Repository intelligence (SBOM, OSV) | Not started |
 | 13 | Knowledge graph and 3D views | Knowledge network and Endpoint twin done; twin has stack and conceptual hardware views, focus, explode, fit, reset and full screen (docs/3D_VISUALIZATION_ARCHITECTURE.md, docs/MOTION_STORYBOARD.md); frame rate on real hardware not measured |
