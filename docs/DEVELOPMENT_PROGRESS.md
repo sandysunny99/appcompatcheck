@@ -6,7 +6,7 @@
 | 1 | Remove SaaS: auth, RBAC, tenancy, billing pages, email, Vercel, Pages, k8s, Docker, Redis, Postgres | Done |
 | 2 | Local-first foundation: config/token, SQLite store, CLI, CI (Python, web, Windows, security) | Done |
 | 3 | Windows collector: system, metrics, processes, apps (registry + AppX), drivers, GPUs, services, Event Log | Done; all sources pass on the Windows Server 2025 CI runner; laptop validation pending |
-| 4 | Local gateway: REST, SSE, token/Host/Origin protection, dashboard | Done |
+| 4 | Local gateway: REST, SSE, token/Host/Origin protection, dashboard | Done; collector diagnostics page (run history per source) added in the next-generation brief |
 | 5 | MCP server: 14 read-only tools (get_kernel_drivers added in 3.0, check_windows_update and get_incident_timeline in the next-generation brief), audit log | Done (config-file setup) |
 | 6 | `.mcpb` desktop extension package | Built and validated in CI; install in Claude Desktop untested |
 | 7 | Compatibility intelligence: rules with references, version and full-build ranges, provenance, coverage and outcome states, snapshot diffs; bundled pack of 4 rules from Microsoft release health; kernel-driver inventory | Done (3.0 slice 2); no automatic advisory feeds |

@@ -13,7 +13,10 @@ from importlib import resources
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 1
+# 2 added collector_runs. Every statement in schema.sql is CREATE ... IF NOT
+# EXISTS, so running it again on an older database only adds what is missing.
+SCHEMA_VERSION = 2
+MAX_RUNS_PER_TASK = 500
 
 
 def _canonical(payload: Any) -> str:
@@ -242,6 +245,15 @@ class Store:
     def record_task(self, task: str, *, ok: bool, duration_ms: float, error: str | None = None) -> None:
         now = time.time()
         with self._connect() as conn:
+            conn.execute(
+                "INSERT INTO collector_runs (task, finished_at, duration_ms, ok, error) VALUES (?, ?, ?, ?, ?)",
+                (task, now, duration_ms, int(ok), None if ok else (error or "error")[:500]),
+            )
+            conn.execute(
+                "DELETE FROM collector_runs WHERE task = ? AND id <= ("
+                "SELECT id FROM collector_runs WHERE task = ? ORDER BY id DESC LIMIT 1 OFFSET ?)",
+                (task, task, MAX_RUNS_PER_TASK),
+            )
             conn.execute("INSERT OR IGNORE INTO collector_state (task) VALUES (?)", (task,))
             if ok:
                 conn.execute(
@@ -253,6 +265,17 @@ class Store:
                     "UPDATE collector_state SET last_error = ?, last_error_at = ? WHERE task = ?",
                     ((error or "error")[:500], now, task),
                 )
+
+    def collector_runs(self, since: float, task: str | None = None) -> list[dict[str, Any]]:
+        """Stored runs since a time, newest first."""
+        sql = "SELECT task, finished_at, duration_ms, ok, error FROM collector_runs WHERE finished_at >= ?"
+        params: list[Any] = [since]
+        if task:
+            sql += " AND task = ?"
+            params.append(task)
+        sql += " ORDER BY finished_at DESC, id DESC"
+        with self._connect() as conn:
+            return [dict(r) | {"ok": bool(r["ok"])} for r in conn.execute(sql, params).fetchall()]
 
     def collector_state(self) -> list[dict[str, Any]]:
         with self._connect() as conn:

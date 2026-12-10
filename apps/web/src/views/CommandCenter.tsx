@@ -96,7 +96,7 @@ export function CommandCenter() {
 
         <article className="cc-card">
           <h2>
-            Collector <a href="#/overview">Source health</a>
+            Collector <a href="#/diagnostics">Diagnostics</a>
           </h2>
           {status.data && health ? (
             <>

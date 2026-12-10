@@ -23,7 +23,7 @@ The status column uses these values:
 | Kernel drivers (registry and file version) | Verified | `windows/kernel_drivers.py` | parser tests, Windows CI | — |
 | Services (flags, `DependOnService`) | Verified | `windows/services.py` | parser tests | — |
 | Event log (crashes, hangs, WER, System errors), true totals | Verified | `windows/events.py`, `Store.event_summary` | store and gateway tests | Correlation (missing) |
-| Per-source diagnostics (duration, freshness, failure) | Partial: stored and shown in the status bar and Command Center | `runner.py`, `/api/status` | gateway tests | A diagnostics view with history |
+| Per-source diagnostics (duration, freshness, failure) | CI only: Collector diagnostics page with run counts, p50/p95/max run time, freshness against the interval, recent runs | `engine/diagnostics.py`, `collector_runs`, `/api/collector/diagnostics` | `test_diagnostics.py`, gateway and page tests | Check on the laptop |
 | Battery, GPU utilisation, temperatures | Missing | — | — | Collect only through supported APIs. Never estimate |
 
 ## Intelligence

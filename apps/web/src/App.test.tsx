@@ -16,6 +16,7 @@ import { toColumns, summarize } from './lib/chartData';
 import { fireEvent, within } from '@testing-library/react';
 import { KnowledgeNetwork } from './views/KnowledgeNetwork';
 import { EndpointTwin } from './views/EndpointTwin';
+import { Diagnostics } from './views/Diagnostics';
 
 afterEach(() => {
   cleanup();
@@ -588,5 +589,55 @@ describe('grouped incidents', () => {
     expect(await screen.findByRole('button', { name: 'Application Error · event 1000' })).toBeTruthy();
     expect(screen.getAllByText('Applications: 1 added').length).toBeGreaterThan(0);
     expect(screen.getAllByText(/does not show that a change caused/).length).toBeGreaterThan(0);
+  });
+});
+
+describe('collector diagnostics', () => {
+  it('shows measured run statistics per source and never invents them', async () => {
+    const source = fakeSource({
+      diagnostics: (hours) =>
+        Promise.resolve({
+          since: 0,
+          until: 0,
+          hours,
+          late_rule: 'Late when the last success is older than 2.5 x the interval plus 60 s',
+          tasks: [
+            {
+              task: 'processes',
+              last_success_at: Date.now() / 1000,
+              last_duration_ms: 1750,
+              last_error: null,
+              last_error_at: null,
+              expected_interval_s: 30,
+              freshness: 'fresh',
+              runs_ok: 10,
+              runs_failed: 1,
+              duration_ms: { p50: 1750, p95: 2400, max: 3100 },
+              recent: [],
+            },
+            {
+              task: 'services',
+              last_success_at: null,
+              last_duration_ms: null,
+              last_error: 'Windows only: not collected on this platform',
+              last_error_at: 1,
+              expected_interval_s: 60,
+              freshness: 'not_applicable',
+              runs_ok: 0,
+              runs_failed: 1,
+              duration_ms: null,
+              recent: [],
+            },
+          ],
+        }),
+    });
+    render(
+      <DataSourceContext.Provider value={source}>
+        <Diagnostics />
+      </DataSourceContext.Provider>,
+    );
+    expect(await screen.findByText('1.8 s / 2.4 s / 3.1 s')).toBeTruthy();
+    expect(screen.getByText('Not collected on this platform')).toBeTruthy();
+    expect(screen.getByText('10 / 1')).toBeTruthy();
   });
 });
