@@ -1,12 +1,21 @@
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import type { TwinHandle } from '../components/Twin3D';
 import { ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
 import { platformLabel } from '../lib/format';
 import { useInspector } from '../lib/inspector';
 import { webglAvailable } from '../lib/knowledgeGraph';
 import { ROUTES } from '../lib/nav';
-import { read3dPref, write3dPref } from '../lib/prefs';
-import { buildTwin, TONE_COLOR, type LayerState, type Tone, type TwinLayer, type TwinSegment } from '../lib/twin';
+import { prefersReducedMotion, read3dPref, write3dPref } from '../lib/prefs';
+import {
+  buildTwin,
+  TONE_COLOR,
+  type LayerState,
+  type Tone,
+  type TwinLayer,
+  type TwinPerspective,
+  type TwinSegment,
+} from '../lib/twin';
 import { useAsync } from '../lib/useAsync';
 
 const Twin3D = lazy(() => import('../components/Twin3D'));
@@ -43,6 +52,27 @@ export function EndpointTwin() {
   const [webgl] = useState(webglAvailable);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [hovered, setHovered] = useState<TwinSegment | null>(null);
+  const [perspective, setPerspective] = useState<TwinPerspective>('stack');
+  const [exploded, setExploded] = useState(false);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [reducedMotion] = useState(prefersReducedMotion);
+  const panel = useRef<HTMLElement>(null);
+  const twin = useRef<TwinHandle>(null);
+
+  useEffect(() => {
+    const onChange = () => {
+      setFullscreen(document.fullscreenElement !== null && document.fullscreenElement === panel.current);
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+    };
+  }, []);
+  const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void panel.current?.requestFullscreen();
+  };
 
   const layers: TwinLayer[] = useMemo(
     () =>
@@ -97,11 +127,17 @@ export function EndpointTwin() {
     });
   };
 
+  const reset = () => {
+    setExploded(false);
+    select(null);
+    twin.current?.reset();
+  };
+
   return (
     <>
       <PageHeader
         title="Endpoint twin"
-        subtitle="This computer as stacked layers, from hardware up to applications. Block sizes follow measured counts; an empty outline means that layer has not been collected."
+        subtitle="This computer as stacked layers, from hardware up to applications, or as a conceptual hardware board. Block sizes follow measured counts; an empty outline means that layer has not been collected."
         actions={
           <label className="toggle">
             <input
@@ -132,15 +168,73 @@ export function EndpointTwin() {
       ) : null}
 
       {show3d ? (
-        <section className="graph-panel" aria-label="3D endpoint twin">
-          <Suspense fallback={<div className="graph-canvas loading">Loading 3D view…</div>}>
-            <Twin3D layers={layers} selectedId={selectedId} onSelect={select} onHover={setHovered} />
-          </Suspense>
-          <div className="graph-caption" aria-live="polite">
-            {hovered
-              ? `${hovered.label}: ${hovered.detail}`
-              : 'Drag to rotate, scroll to zoom, select a block to see its details.'}
+        <section
+          ref={panel}
+          className={`graph-panel twin-panel${fullscreen ? ' is-fullscreen' : ''}`}
+          aria-label="3D endpoint twin"
+        >
+          <div className="twin-bar">
+            <div className="twin-caption" aria-live="polite">
+              {hovered
+                ? `${hovered.label}: ${hovered.detail}`
+                : `Drag to rotate, right-drag to pan, scroll to zoom. Select a ${perspective === 'hardware' ? 'part' : 'block'} to focus it.`}
+            </div>
+            <div className="twin-toolbar" role="toolbar" aria-label="3D view controls">
+              <div className="segmented" role="group" aria-label="View">
+                {(
+                  [
+                    ['stack', 'Software stack'],
+                    ['hardware', 'Hardware'],
+                  ] as const
+                ).map(([id, label]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    aria-pressed={perspective === id}
+                    onClick={() => {
+                      setPerspective(id);
+                      setExploded(false);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                aria-pressed={exploded}
+                onClick={() => {
+                  setExploded((e) => !e);
+                }}
+              >
+                {exploded ? 'Collapse' : 'Explode'}
+              </button>
+              <button type="button" onClick={() => twin.current?.fit()}>
+                Fit
+              </button>
+              <button type="button" onClick={reset}>
+                Reset
+              </button>
+              {canFullscreen ? (
+                <button type="button" aria-pressed={fullscreen} onClick={toggleFullscreen}>
+                  {fullscreen ? 'Exit full screen' : 'Full screen'}
+                </button>
+              ) : null}
+            </div>
           </div>
+          <Suspense fallback={<div className="graph-canvas loading">Loading 3D view…</div>}>
+            <Twin3D
+              ref={twin}
+              layers={layers}
+              perspective={perspective}
+              exploded={exploded}
+              selectedId={selectedId}
+              onSelect={select}
+              onHover={setHovered}
+              reducedMotion={reducedMotion}
+            />
+          </Suspense>
+          {perspective === 'hardware' ? <p className="twin-note">Conceptual layout, not the physical board</p> : null}
           <ul className="graph-legend">
             {(['healthy', 'info', 'review', 'error', 'none'] as const).map((tone) => (
               <li key={tone}>

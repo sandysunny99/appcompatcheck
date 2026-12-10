@@ -349,3 +349,163 @@ export function segmentWidths(segments: readonly TwinSegment[], total: number, g
   const usable = total - gap * (segments.length - 1);
   return weights.map((w) => (usable * w) / sum);
 }
+
+/** Software stack (layers bottom to top) or a conceptual hardware board. */
+export type TwinPerspective = 'stack' | 'hardware';
+
+export type Vec3 = [number, number, number];
+
+export interface ScenePart {
+  size: Vec3;
+  position: Vec3;
+  /** Parts with the same index move together in the exploded view; below 0 stays put. */
+  layerIndex: number;
+  failing: boolean;
+}
+
+export interface SceneBlock extends ScenePart {
+  segment: TwinSegment;
+}
+
+export interface SceneLabel {
+  key: string;
+  text: string;
+  className: string;
+  anchor: Vec3;
+  layerIndex: number;
+  /** left: the label ends at the anchor; top: the label sits above it. */
+  align: 'left' | 'top';
+}
+
+export interface TwinScene {
+  board?: { size: Vec3; position: Vec3 };
+  outlines: ScenePart[];
+  blocks: SceneBlock[];
+  labels: SceneLabel[];
+  /** Height of one layer; the exploded view adds `explodedGap` between layers. */
+  layerHeight: number;
+  collapsedGap: number;
+  explodedGap: number;
+  /** Direction from the model towards the starting camera position. */
+  viewDirection: Vec3;
+}
+
+const STACK = { width: 12, depth: 3.2, height: 0.55, segmentGap: 0.12 };
+const BOARD = { width: 14, thickness: 0.25, depth: 9 };
+
+/** Geometry for the 3D twin, kept apart from three.js so it can be tested.
+ * Sizes come from measured counts only. The hardware view is a conceptual
+ * layout: positions and shapes do not describe the physical board. */
+export function planTwinScene(layers: readonly TwinLayer[], perspective: TwinPerspective): TwinScene {
+  return perspective === 'hardware' ? planHardware(layers.find((l) => l.id === 'hardware')) : planStack(layers);
+}
+
+function planStack(layers: readonly TwinLayer[]): TwinScene {
+  const { width, depth, height, segmentGap } = STACK;
+  const scene: TwinScene = {
+    outlines: [],
+    blocks: [],
+    labels: [],
+    layerHeight: height,
+    collapsedGap: 0.35,
+    explodedGap: 1.4,
+    viewDirection: [11, 7, 21],
+  };
+  layers.forEach((layer, li) => {
+    const failing = layer.state === 'failing';
+    scene.labels.push({
+      key: layer.id,
+      text: layer.label,
+      className: layer.state,
+      anchor: [-width / 2 - 0.4, 0, depth / 2],
+      layerIndex: li,
+      align: 'left',
+    });
+    if (layer.segments.length === 0) {
+      scene.outlines.push({ size: [width, height, depth], position: [0, 0, 0], layerIndex: li, failing });
+      return;
+    }
+    const widths = segmentWidths(layer.segments, width, segmentGap);
+    let x = -width / 2;
+    layer.segments.forEach((segment, si) => {
+      const w = widths[si] ?? 0;
+      scene.blocks.push({ segment, size: [w, height, depth], position: [x + w / 2, 0, 0], layerIndex: li, failing });
+      x += w + segmentGap;
+    });
+  });
+  return scene;
+}
+
+function planHardware(layer: TwinLayer | undefined): TwinScene {
+  const top = BOARD.thickness / 2;
+  const scene: TwinScene = {
+    board: { size: [BOARD.width, BOARD.thickness, BOARD.depth], position: [0, 0, 0] },
+    outlines: [],
+    blocks: [],
+    labels: [],
+    // Components lift off the board in the exploded view.
+    layerHeight: 0,
+    collapsedGap: 0,
+    explodedGap: 2,
+    // Higher than the stack view, so parts at the back stay visible.
+    viewDirection: [7, 12, 13],
+  };
+  const segments = layer?.segments ?? [];
+  if (segments.length === 0) {
+    scene.outlines.push({
+      size: [BOARD.width - 1, 0.5, BOARD.depth - 1],
+      position: [0, top + 0.25, 0],
+      layerIndex: 1,
+      failing: layer?.state === 'failing',
+    });
+    scene.labels.push({
+      key: 'hardware',
+      text: layer?.state === 'failing' ? 'Hardware: latest collection failed' : 'Hardware: not collected',
+      className: layer?.state ?? 'not_collected',
+      anchor: [0, top + 0.6, 0],
+      layerIndex: 1,
+      align: 'top',
+    });
+    return scene;
+  }
+  const failing = layer?.state === 'failing';
+  const place = (segment: TwinSegment, size: Vec3, x: number, z: number) => {
+    const position: Vec3 = [x, top + size[1] / 2, z];
+    scene.blocks.push({ segment, size, position, layerIndex: 1, failing });
+    scene.labels.push({
+      key: segment.id,
+      text: segment.label,
+      className: 'part',
+      anchor: [x, top + size[1] + 0.1, z],
+      layerIndex: 1,
+      align: 'top',
+    });
+  };
+  const left = -BOARD.width / 2 + 1;
+  // Rows: graphics at the back, processor and memory in the middle, disks and anything else at the front.
+  const rear: TwinSegment[] = [];
+  const front: TwinSegment[] = [];
+  for (const s of segments) {
+    if (s.id === 'cpu') place(s, [2.6, 0.5, 2.6], -3.5, -0.6);
+    else if (s.id === 'memory') {
+      // Length follows the square root of the measured GiB, capped to the board.
+      const length = Math.min(6, 1 + Math.sqrt(Math.max(s.count, 1)) * 0.9);
+      place(s, [length, 0.35, 0.8], 0.5 + length / 2, -0.6);
+    } else if (s.id.startsWith('gpu:')) rear.push(s);
+    else front.push(s);
+  }
+  rear.forEach((s, i) => {
+    place(s, [2.6, 0.3, 0.9], 1.8 + (i % 2) * 3, -3.3 - Math.floor(i / 2) * 1.3);
+  });
+  front.forEach((s, i) => {
+    place(s, [2.4, 0.35, 1.2], left + 1.2 + (i % 4) * 3, 2.3 + Math.floor(i / 4) * 1.5);
+  });
+  // The board wraps the parts with a margin, so it grows with more disks or adapters.
+  const MARGIN = 1;
+  const x0 = Math.min(...scene.blocks.map((b) => b.position[0] - b.size[0] / 2)) - MARGIN;
+  const x1 = Math.max(...scene.blocks.map((b) => b.position[0] + b.size[0] / 2)) + MARGIN;
+  const z0 = Math.min(...scene.blocks.map((b) => b.position[2] - b.size[2] / 2)) - MARGIN;
+  const z1 = Math.max(...scene.blocks.map((b) => b.position[2] + b.size[2] / 2)) + MARGIN;
+  scene.board = { size: [x1 - x0, BOARD.thickness, z1 - z0], position: [(x0 + x1) / 2, 0, (z0 + z1) / 2] };
+  return scene;
+}

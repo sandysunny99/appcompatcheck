@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTwin, segmentWidths } from './twin';
+import { buildTwin, planTwinScene, segmentWidths } from './twin';
 import type { Provenance, Service, Snapshot, Status, SystemProfile } from '../types';
 
 const prov = (platform: string): Provenance => ({
@@ -111,5 +111,72 @@ describe('segmentWidths', () => {
     const widths = segmentWidths([seg(400), seg(1)], 10, 0.5);
     expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(9.5);
     expect(widths[1]).toBeGreaterThan(0.2);
+  });
+});
+
+describe('planTwinScene', () => {
+  const services: Snapshot<Service[]> = { data: [svc('a', 'running')], provenance: prov('win32') };
+  const layers = buildTwin({ system: { data: profile, provenance: prov('win32') }, services });
+
+  it('stacks one block per measured segment and outlines empty layers', () => {
+    const scene = planTwinScene(layers, 'stack');
+    const segments = layers.flatMap((l) => l.segments);
+    expect(scene.blocks.map((b) => b.segment.id)).toEqual(segments.map((s) => s.id));
+    // Drivers and applications were not collected: outlines, not blocks.
+    expect(scene.outlines.map((o) => o.layerIndex)).toEqual([2, 4]);
+    expect(scene.labels.map((l) => l.text)).toEqual(layers.map((l) => l.label));
+    expect(scene.explodedGap).toBeGreaterThan(scene.collapsedGap);
+  });
+
+  it('places only hardware segments on a conceptual board, without overlaps', () => {
+    const many = buildTwin({
+      system: {
+        data: {
+          ...profile,
+          disks: Array.from({ length: 6 }, (_, i) => ({
+            mountpoint: `${String(i)}:\\`,
+            filesystem: 'NTFS',
+            total_bytes: 2 ** 40,
+            used_bytes: 0,
+            free_bytes: 0,
+            percent: 10,
+          })),
+          gpus: [
+            { name: 'GPU', driver_version: null, driver_date: null },
+            { name: 'GPU 2', driver_version: null, driver_date: null },
+          ],
+        },
+        provenance: prov('win32'),
+      },
+    });
+    const scene = planTwinScene(many, 'hardware');
+    const hardware = many[0]?.segments ?? [];
+    expect(scene.blocks.map((b) => b.segment.id).sort()).toEqual(hardware.map((s) => s.id).sort());
+    expect(scene.board).toBeDefined();
+    const [bw, , bd] = scene.board?.size ?? [0, 0, 0];
+    const [bx, , bz] = scene.board?.position ?? [0, 0, 0];
+    const footprint = scene.blocks.map((b) => ({
+      x0: b.position[0] - b.size[0] / 2,
+      x1: b.position[0] + b.size[0] / 2,
+      z0: b.position[2] - b.size[2] / 2,
+      z1: b.position[2] + b.size[2] / 2,
+    }));
+    for (const [i, a] of footprint.entries()) {
+      expect(a.x0).toBeGreaterThanOrEqual(bx - bw / 2);
+      expect(a.x1).toBeLessThanOrEqual(bx + bw / 2);
+      expect(a.z0).toBeGreaterThanOrEqual(bz - bd / 2);
+      expect(a.z1).toBeLessThanOrEqual(bz + bd / 2);
+      for (const b of footprint.slice(i + 1)) {
+        const overlap = a.x0 < b.x1 && b.x0 < a.x1 && a.z0 < b.z1 && b.z0 < a.z1;
+        expect(overlap).toBe(false);
+      }
+    }
+  });
+
+  it('shows an outline, not invented parts, when hardware was not collected', () => {
+    const scene = planTwinScene(buildTwin({}), 'hardware');
+    expect(scene.blocks).toEqual([]);
+    expect(scene.outlines).toHaveLength(1);
+    expect(scene.labels[0]?.text).toBe('Hardware: not collected');
   });
 });

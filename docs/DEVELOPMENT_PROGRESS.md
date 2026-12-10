@@ -15,7 +15,7 @@
 | 10 | Performance intelligence (baselines, EWMA, change points) | Not started |
 | 11 | Incident correlation timeline | Events collected; correlation not started |
 | 12 | Repository intelligence (SBOM, OSV) | Not started |
-| 13 | Knowledge graph and 3D views | Knowledge network and Endpoint twin done (docs/3D_VISUALIZATION_ARCHITECTURE.md); frame rate on real hardware not measured |
+| 13 | Knowledge graph and 3D views | Knowledge network and Endpoint twin done; twin has stack and conceptual hardware views, focus, explode, fit, reset and full screen (docs/3D_VISUALIZATION_ARCHITECTURE.md, docs/MOTION_STORYBOARD.md); frame rate on real hardware not measured |
 | 15 | ATLAS 3.0 shell: design tokens, command palette, status bar, Command Center (docs/DESIGN_SYSTEM.md) | Done, including history charts (uPlot) and the resizable inspector |
 | 14 | Packaging and release (checksums, SBOM) | Not started |
 
