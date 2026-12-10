@@ -46,8 +46,14 @@ non-administrator PowerShell, Python 3.14.7 via uv 0.12.5.
 | services | OK, 724 ms |
 | system_profile | OK, 1,523 ms |
 
-The dashboard comparison against `winver`, Settings > Apps and Task Manager
-is still to be done.
+The dashboard then opened on the laptop and showed live Windows data on
+every page (Overview, Applications, Processes, Services, Drivers,
+Incidents, Compatibility with no rules installed). Two presentation
+problems seen there were fixed afterwards: Store app publishers showed the
+full certificate subject, and repeated system events (hundreds of entries
+from two event IDs) buried the rest of the incident list. A side-by-side
+comparison with `winver`, Settings > Apps and Task Manager has not been
+reported yet.
 
 ## MCP bundle
 `build.py --pack` produced `appcompatcheck-2.0.0-alpha.1.mcpb` (17 kB);

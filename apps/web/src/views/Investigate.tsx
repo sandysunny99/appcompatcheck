@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Empty, ErrorBox, Loading, PageHeader } from '../components/common';
 import { useSource } from '../lib/context';
-import { formatTime } from '../lib/format';
+import { formatEventSubject, formatTime, groupEvents } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 /** Display a scalar field from inventory data; anything else shows as empty. */
@@ -63,6 +63,35 @@ export function Events() {
       <ErrorBox error={events.error} />
       <Loading show={events.loading && !events.data} />
       {events.data?.length === 0 ? <Empty>No stored events match. On non-Windows hosts the event log is not collected.</Empty> : null}
+      {events.data && events.data.length > 0 ? (
+        <section className="panel">
+          <h3>Most frequent</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Source</th>
+                <th>Event</th>
+                <th>Type</th>
+                <th>Count</th>
+                <th>Last seen</th>
+              </tr>
+            </thead>
+            <tbody>
+              {groupEvents(events.data)
+                .slice(0, 10)
+                .map((g) => (
+                  <tr key={g.key}>
+                    <td>{g.provider}</td>
+                    <td className="mono">{g.event_id}</td>
+                    <td>{g.category.replace(/_/g, ' ')}</td>
+                    <td className="mono">{g.count}</td>
+                    <td className="mono">{formatTime(g.last)}</td>
+                  </tr>
+                ))}
+            </tbody>
+          </table>
+        </section>
+      ) : null}
       <ol className="timeline">
         {events.data?.map((e) => (
           <li key={e.id} className={`level-${e.level}`}>
@@ -73,11 +102,15 @@ export function Events() {
                 {e.provider} · event {e.event_id}
               </span>
             </div>
-            {e.subject ? <div className="subject">{e.subject}</div> : null}
-            <details>
-              <summary>Message</summary>
-              <pre>{e.message}</pre>
-            </details>
+            {e.subject ? <div className="subject mono">{formatEventSubject(e.subject)}</div> : null}
+            {e.message ? (
+              <details>
+                <summary>Message</summary>
+                <pre>{e.message}</pre>
+              </details>
+            ) : (
+              <div className="muted">Windows provided no message text for this event.</div>
+            )}
           </li>
         ))}
       </ol>
