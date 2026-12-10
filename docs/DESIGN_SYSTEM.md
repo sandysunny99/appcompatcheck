@@ -48,8 +48,9 @@ figures.
 | `--dur-panel` | 240 ms | Panels and the command palette |
 
 With `prefers-reduced-motion: reduce` every duration is 0 ms. The 3D views
-(later slice) use 300 to 500 ms for graph and 500 to 800 ms for camera moves,
-and also honour reduced motion.
+use 600 to 650 ms for camera moves and 600 ms for the twin's exploded view,
+and jump straight to the end under reduced motion. Each motion and its range
+is listed in [MOTION_STORYBOARD.md](MOTION_STORYBOARD.md).
 
 ## Shell
 
@@ -80,7 +81,7 @@ The inspector shows every field the collector stored for one row. Rows on Applic
 
 ## Endpoint twin
 
-The computer as five stacked layers, coloured with the status tokens: healthy, info (inventory), review, error, and `--line` for inactive. An empty outline means the layer was not collected. It renders only when the view changes. See [3D_VISUALIZATION_ARCHITECTURE.md](3D_VISUALIZATION_ARCHITECTURE.md).
+The computer as five stacked layers (software stack) or as a conceptual hardware board, coloured with the status tokens: healthy, info (inventory), review, error, and `--line` for inactive. An empty outline means the layer was not collected. The focused block is accent orange and the rest fade to 20% opacity. A bar above the canvas holds the caption on the left and the controls on the right (view switch as a segmented control, Explode, Fit, Reset, Full screen); a pressed control has an accent border. The hardware view always shows "Conceptual layout, not the physical board" in the review colour. It renders only when the view changes. See [3D_VISUALIZATION_ARCHITECTURE.md](3D_VISUALIZATION_ARCHITECTURE.md).
 
 ## Knowledge network
 

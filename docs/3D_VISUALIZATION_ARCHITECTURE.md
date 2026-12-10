@@ -3,7 +3,8 @@
 The dashboard has two 3D views. Both show only stored Windows data, and both
 have a table with the same data under the canvas:
 
-- **Endpoint twin** (Overview group): this computer as stacked layers.
+- **Endpoint twin** (Overview group): this computer as stacked layers, or as a
+  conceptual hardware board.
 - **Knowledge network** (Investigate group): relations the collector recorded.
 
 ## Endpoint twin
@@ -27,14 +28,37 @@ layers, from the bottom up:
   and the table gives the reason. Nothing is estimated to fill a gap.
 - **Platform:** when the collector runs on Linux or macOS, the page says so and
   draws nothing.
-- **Rendering:** `components/Twin3D.tsx` uses three.js directly with
-  `OrbitControls`. It renders only when the view changes (drag, zoom,
-  selection or resize). There is no animation loop, so the page uses no GPU
-  time while it is idle, and nothing moves for reduced-motion users. Layer
-  names are React text placed over the canvas.
-- **Interaction:** clicking a block, or its name in the table, opens the
-  inspector with the layer, amount, detail, collector sources and the page
-  that holds the evidence.
+- **Geometry:** `planTwinScene(layers, perspective)` in `lib/twin.ts` turns
+  the layers into boxes, outlines and label anchors without touching three.js,
+  so it is unit-tested. `components/Twin3D.tsx` only draws what it returns.
+- **Two views:**
+  - *Software stack:* the five layers above.
+  - *Hardware:* the hardware layer's parts on a board: processor in the
+    middle, memory beside it (length follows the square root of the measured
+    GiB), graphics adapters at the back, disks at the front. The board wraps
+    the parts. **This is a conceptual layout.** The page says so on the canvas
+    ("Conceptual layout, not the physical board"). Positions and shapes do not
+    describe the real board, and no temperature, fan speed or health value is
+    shown, because the collector does not read any. If hardware was not
+    collected, the board shows an empty outline, never invented parts.
+- **Controls** (a toolbar above the canvas, all keyboard reachable):
+  | Control | What it does |
+  | --- | --- |
+  | Software stack / Hardware | Switches the view; the scene is rebuilt and the camera returns to that view's starting angle |
+  | Explode / Collapse | Pulls the layers apart (stack) or lifts the parts off the board (hardware), and refits the camera to the end state |
+  | Fit | Frames the whole model from the current angle |
+  | Reset | Collapses, clears the selection and returns to the starting angle |
+  | Full screen | Puts the 3D panel in full screen (browser Fullscreen API); Esc leaves it |
+  | Drag, right-drag, scroll | Rotate, pan, zoom (`OrbitControls`) |
+  | Click a block, or its name in the table | Focus: the camera moves towards the block, other blocks fade to 20% opacity, and the inspector opens with the layer, amount, detail, collector sources and evidence page |
+- **Rendering:** three.js directly with `OrbitControls`. It renders only when
+  something changes (drag, zoom, hover, selection, resize, or a short
+  animation). There is no permanent animation loop, so the page uses no GPU
+  time while idle. Camera moves and the exploded view run frame by frame for
+  a fixed time and stop; a drag interrupts a camera move. Under reduced motion,
+  or while the tab is hidden, they jump straight to the end. Timings are in
+  [MOTION_STORYBOARD.md](MOTION_STORYBOARD.md). Names are React text placed
+  over the canvas.
 
 ## Knowledge network
 
@@ -75,7 +99,7 @@ Rules for the graph:
   | --- | --- | --- | --- |
   | `three` (three.js core and orbit controls) | 608 kB | 149 kB | both 3D views |
   | `Graph3D` (force-graph stack, including the WebGPU build it imports) | 927 kB | 265 kB | Knowledge network |
-  | `Twin3D` | 4 kB | 2 kB | Endpoint twin |
+  | `Twin3D` | 6 kB | 3 kB | Endpoint twin |
   | `index` (the shell and every other page) | 290 kB | 88 kB | always |
 
   `vite.config.ts` puts three.js core in its own chunk and sets the size
@@ -123,7 +147,11 @@ with their evidence (up to 40, then a count). The 3D view is pointer-only
 
 - Vitest: `twin.test.ts` checks the layers, units, that data from another
   platform is never used, failing layers, incidents only after the event log
-  was collected, and block widths. `App.test.tsx` checks the twin's
+  was collected, and block widths. `planTwinScene` tests check one block per
+  measured segment and outlines for empty layers; that the hardware board
+  holds only hardware parts, inside the board and without overlaps (with six
+  disks and two adapters); and an outline, not parts, when hardware was not
+  collected. `App.test.tsx` checks the twin's
   non-Windows message and its table fallback.
 - Vitest: `knowledgeGraph.test.ts` checks that edges come only from recorded
   data, that unknown dependencies become declared nodes, that layers apply,
@@ -135,5 +163,10 @@ with their evidence (up to 40, then a count). The 3D view is pointer-only
   its default, selected and reduced-motion states all rendered. The Endpoint
   twin had five layers, and its default and selected states rendered. Neither
   logged a console error.
+- On 2026-12-10 the upgraded twin was rendered the same way (synthetic
+  fixture in a scratch script): stack, block focus, exploded, hardware,
+  hardware exploded and full screen, with and without reduced motion. No
+  console errors. Under reduced motion the focus view was in place 50 ms
+  after the click.
 - **Not measured:** frame rate and GPU or CPU load on real hardware. No FPS
   figure is claimed.
