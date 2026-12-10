@@ -182,3 +182,43 @@ def test_events_script_is_bounded() -> None:
 )
 def test_service_executable_name(binpath: str, name: str | None) -> None:
     assert _executable_name(binpath) == name
+
+
+def test_drivers_keep_devices_without_driver_and_hide_instance_ids() -> None:
+    raw_id = "BTHLEDEVICE\\{0000FE2C-0000-1000-8000-00805F9B34FB}_DEV_VID&02AABB_PID&0001_REV&0001_A1B2C3D4E5F6\\8&1&0040"
+    drivers = cim.parse_drivers(
+        [
+            {"DeviceID": raw_id, "DeviceName": "Bluetooth Peripheral Device"},
+            {"DeviceID": raw_id + "1", "DeviceName": "Bluetooth Peripheral Device"},
+            {
+                "DeviceID": "PCI\\VEN_8086&DEV_51F0\\3&11583659&0&A3",
+                "DeviceName": "Intel(R) Wi-Fi 6E AX211",
+                "DeviceClass": "NET",
+                "DriverVersion": "23.60.0.10",
+                "InfName": "oem42.inf",
+                "IsSigned": True,
+            },
+        ]
+    )
+    assert len(drivers) == 3
+    peripherals = [d for d in drivers if d["device"] == "Bluetooth Peripheral Device"]
+    assert [d["has_driver"] for d in peripherals] == [False, False]
+    assert peripherals[0]["device_key"] != peripherals[1]["device_key"]
+    assert all(len(d["device_key"]) == 16 for d in drivers)
+    assert next(d for d in drivers if d["device_class"] == "NET")["has_driver"] is True
+    # The raw instance ID (which can include a Bluetooth address) is never stored.
+    assert "A1B2C3D4E5F6" not in repr(drivers)
+    assert cim.device_key(raw_id) == cim.device_key(raw_id.lower())
+    assert cim.device_key(None) is None
+
+
+def test_service_config_from_registry_values() -> None:
+    from appcompat.collector.windows.services import service_config
+
+    assert service_config({"DelayedAutostart": 1, "DependOnService": ["RpcSs", "Tcpip", "RpcSs"]}, True) == {
+        "delayed_start": True,
+        "trigger_start": True,
+        "depends_on": ["RpcSs", "Tcpip"],
+    }
+    assert service_config({}, False) == {"delayed_start": False, "trigger_start": False, "depends_on": []}
+    assert service_config({"DependOnService": "RpcSs"}, False)["depends_on"] == ["RpcSs"]

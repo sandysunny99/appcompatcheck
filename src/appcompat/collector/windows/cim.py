@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 from typing import Any
 
@@ -9,7 +10,7 @@ from appcompat.collector.windows.powershell import run_json
 
 DRIVERS_SCRIPT = (
     "Get-CimInstance -ClassName Win32_PnPSignedDriver | Where-Object { $_.DeviceName } | "
-    "Select-Object DeviceName, DeviceClass, DriverVersion, DriverProviderName, Manufacturer, InfName, IsSigned, "
+    "Select-Object DeviceID, DeviceName, DeviceClass, DriverVersion, DriverProviderName, Manufacturer, InfName, IsSigned, "
     "@{n='DriverDate';e={ if ($_.DriverDate) { $_.DriverDate.ToString('yyyy-MM-dd') } else { $null } }} | "
     "ConvertTo-Json -Depth 2 -Compress"
 )
@@ -35,9 +36,27 @@ def _text(value: Any) -> str | None:
     return text or None
 
 
+def device_key(device_id: Any) -> str | None:
+    """Stable, non-reversible key for a device instance. The instance ID
+    itself is not stored: for Bluetooth and USB devices it can contain a
+    hardware address or serial number."""
+    text = _text(device_id)
+    if text is None:
+        return None
+    return hashlib.sha256(text.upper().encode("utf-8")).hexdigest()[:16]
+
+
 def parse_drivers(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One row per device instance reported by Win32_PnPSignedDriver.
+
+    Windows also lists device instances that have no driver package bound
+    (no INF, version or provider). Those keep has_driver False instead of
+    being dropped or merged, so the inventory stays complete and the UI can
+    show them separately. Devices with the same display name stay separate
+    rows; they are told apart by device_key, not by name."""
     drivers = [
         {
+            "device_key": device_key(r.get("DeviceID")),
             "device": _text(r.get("DeviceName")),
             "device_class": _text(r.get("DeviceClass")),
             "version": _text(r.get("DriverVersion")),
@@ -46,6 +65,9 @@ def parse_drivers(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "inf": _text(r.get("InfName")),
             "signed": r.get("IsSigned") if isinstance(r.get("IsSigned"), bool) else None,
             "date": _text(r.get("DriverDate")),
+            "has_driver": bool(
+                _text(r.get("InfName")) or _text(r.get("DriverVersion")) or _text(r.get("DriverProviderName"))
+            ),
         }
         for r in rows
         if _text(r.get("DeviceName"))

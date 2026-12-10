@@ -77,3 +77,14 @@ export function groupEvents(
   }
   return [...groups.values()].sort((a, b) => b.count - a.count || b.last - a.last);
 }
+
+/** "automatic (delayed, trigger)" style label from a service's start settings. */
+export function serviceStartLabel(s: {
+  start_type: string | null;
+  delayed_start?: boolean | null;
+  trigger_start?: boolean | null;
+}): string {
+  if (!s.start_type) return '—';
+  const flags = [s.delayed_start ? 'delayed' : null, s.trigger_start ? 'trigger' : null].filter(Boolean);
+  return flags.length ? `${s.start_type} (${flags.join(', ')})` : s.start_type;
+}

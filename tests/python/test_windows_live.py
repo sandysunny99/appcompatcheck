@@ -31,12 +31,18 @@ def test_services() -> None:
 
     services = read_services()
     assert any(s["name"].lower() == "eventlog" for s in services)
+    # Registry flags are read for (nearly) every service; dependencies are declared by some.
+    assert sum(s["depends_on"] is not None for s in services) > len(services) // 2
+    assert any(s["depends_on"] for s in services)
 
 
 def test_drivers_via_cim() -> None:
     from appcompat.collector.windows.cim import read_drivers
 
-    assert read_drivers()
+    drivers = read_drivers()
+    assert drivers
+    assert all(d["device_key"] for d in drivers)
+    assert any(d["has_driver"] for d in drivers)
 
 
 def test_event_log_query_runs() -> None:

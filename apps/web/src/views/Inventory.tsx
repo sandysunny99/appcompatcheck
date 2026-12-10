@@ -1,7 +1,7 @@
 import { useDeferredValue, useState } from 'react';
 import { ErrorBox, Loading, NotCollected, PageHeader, ProvenanceNote } from '../components/common';
 import { useSource } from '../lib/context';
-import { formatBytes, formatPercent } from '../lib/format';
+import { formatBytes, formatPercent, serviceStartLabel } from '../lib/format';
 import { useAsync } from '../lib/useAsync';
 
 export function Applications() {
@@ -104,16 +104,32 @@ export function Processes() {
   );
 }
 
+function signedLabel(signed: boolean | null): string {
+  if (signed === null) return 'Not reported';
+  return signed ? 'Signed' : 'Not signed';
+}
+
 export function Drivers() {
   const source = useSource();
   const drivers = useAsync(() => source.drivers(), [source]);
   const rows = drivers.data?.data ?? [];
+  // Older snapshots have no has_driver field: treat a row as a driver when any driver detail is present.
+  const withDriver = rows.filter((d) => d.has_driver ?? Boolean(d.version ?? d.provider ?? d.device_class));
+  const withoutDriver = rows.filter((d) => !withDriver.includes(d));
   return (
     <>
-      <PageHeader title="Drivers" subtitle="Signed Plug and Play drivers from CIM (Win32_PnPSignedDriver)." />
+      <PageHeader
+        title="Drivers & devices"
+        subtitle="Plug and Play device instances and their driver packages, from CIM (Win32_PnPSignedDriver)."
+      />
       <ErrorBox error={drivers.error} />
       {drivers.data && !drivers.data.provenance ? <NotCollected what="driver inventory" /> : null}
       {rows.length > 0 ? (
+        <p className="muted">
+          {withDriver.length} devices with driver details · {withoutDriver.length} devices without driver details
+        </p>
+      ) : null}
+      {withDriver.length > 0 ? (
         <table>
           <thead>
             <tr>
@@ -122,35 +138,95 @@ export function Drivers() {
               <th>Version</th>
               <th>Provider</th>
               <th>Date</th>
-              <th>Signed</th>
+              <th>Signature</th>
             </tr>
           </thead>
           <tbody>
-            {rows.map((d, i) => (
-              <tr key={`${d.device}-${i}`}>
+            {withDriver.map((d, i) => (
+              <tr key={d.device_key ?? `${d.device}-${String(i)}`}>
                 <td>{d.device}</td>
                 <td className="muted">{d.device_class ?? '—'}</td>
                 <td className="mono">{d.version ?? '—'}</td>
                 <td>{d.provider ?? '—'}</td>
-                <td>{d.date ?? '—'}</td>
-                <td>{d.signed === null ? '—' : d.signed ? 'Yes' : 'No'}</td>
+                <td className="mono">{d.date ?? '—'}</td>
+                <td>{signedLabel(d.signed)}</td>
               </tr>
             ))}
           </tbody>
         </table>
+      ) : null}
+      {withoutDriver.length > 0 ? (
+        <details className="panel">
+          <summary>Devices without driver details ({withoutDriver.length})</summary>
+          <p className="muted">
+            Windows listed these device instances without an INF file, driver version or provider. They are kept
+            so the inventory is complete; missing details here are not evidence of a fault. Devices that share a
+            name are separate instances.
+          </p>
+          <ul className="plain-list">
+            {withoutDriver.map((d, i) => (
+              <li key={d.device_key ?? `${d.device}-${String(i)}`}>{d.device}</li>
+            ))}
+          </ul>
+        </details>
       ) : null}
       <ProvenanceNote provenance={drivers.data?.provenance} />
     </>
   );
 }
 
+const SERVICE_STATUSES = ['all', 'running', 'stopped', 'paused', 'start_pending', 'stop_pending'] as const;
+
 export function Services() {
   const source = useSource();
   const services = useAsync(() => source.services(), [source]);
-  const rows = services.data?.data ?? [];
+  const [query, setQuery] = useState('');
+  const [status, setStatus] = useState<string>('all');
+  const q = useDeferredValue(query.trim().toLowerCase());
+  const all = services.data?.data ?? [];
+  const rows = all.filter(
+    (s) =>
+      (status === 'all' || s.status === status) &&
+      (!q || s.name.toLowerCase().includes(q) || (s.display_name ?? '').toLowerCase().includes(q)),
+  );
   return (
     <>
-      <PageHeader title="Services" subtitle="Windows services, their state and start type." />
+      <PageHeader
+        title="Services"
+        subtitle="Windows services, their state, start settings and declared dependencies. A stopped manual or trigger-start service is normal."
+      />
+      <div className="filters">
+        <input
+          className="search"
+          type="search"
+          placeholder="Filter by name"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value);
+          }}
+          aria-label="Filter services"
+        />
+        <label>
+          Status{' '}
+          <select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value);
+            }}
+          >
+            {SERVICE_STATUSES.map((value) => (
+              <option key={value} value={value}>
+                {value.replace('_', ' ')}
+              </option>
+            ))}
+          </select>
+        </label>
+        {all.length > 0 ? (
+          <span className="muted">
+            {rows.length} of {all.length}
+          </span>
+        ) : null}
+      </div>
       <ErrorBox error={services.error} />
       {services.data && !services.data.provenance ? <NotCollected what="service list" /> : null}
       {rows.length > 0 ? (
@@ -161,6 +237,7 @@ export function Services() {
               <th>Display name</th>
               <th>Status</th>
               <th>Start</th>
+              <th>Depends on</th>
               <th>Binary</th>
             </tr>
           </thead>
@@ -170,7 +247,8 @@ export function Services() {
                 <td className="mono">{s.name}</td>
                 <td>{s.display_name ?? '—'}</td>
                 <td>{s.status ?? '—'}</td>
-                <td className="muted">{s.start_type ?? '—'}</td>
+                <td className="muted">{serviceStartLabel(s)}</td>
+                <td className="mono muted">{s.depends_on ? s.depends_on.join(', ') || 'none' : '—'}</td>
                 <td className="mono muted">{s.executable ?? '—'}</td>
               </tr>
             ))}
