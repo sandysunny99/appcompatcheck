@@ -9,23 +9,19 @@ const createJestConfig = nextJest({
 const customJestConfig = {
   setupFilesAfterEnv: ['<rootDir>/jest.setup.js'],
   testEnvironment: 'jest-environment-jsdom',
-  moduleNameMapping: {
+  moduleNameMapper: {
     '^@/(.*)$': '<rootDir>/$1',
-    '^@/components/(.*)$': '<rootDir>/components/$1',
-    '^@/lib/(.*)$': '<rootDir>/lib/$1',
-    '^@/app/(.*)$': '<rootDir>/app/$1',
-    '^@/types/(.*)$': '<rootDir>/types/$1',
   },
-  testMatch: [
-    '<rootDir>/**/*.test.{js,jsx,ts,tsx}',
-    '<rootDir>/**/*.spec.{js,jsx,ts,tsx}',
-    '<rootDir>/tests/**/*.{js,jsx,ts,tsx}'
-  ],
+  // Jest runs *.test.* files only. Playwright specs (tests/e2e), fixtures and
+  // Artillery processors are not Jest suites.
+  testMatch: ['<rootDir>/**/*.test.{js,jsx,ts,tsx}'],
   testPathIgnorePatterns: [
     '<rootDir>/.next/',
     '<rootDir>/node_modules/',
-    '<rootDir>/e2e/',
-    '<rootDir>/dist/'
+    '<rootDir>/tests/e2e/',
+    '<rootDir>/tests/fixtures/',
+    '<rootDir>/tests/performance/',
+    '<rootDir>/dist/',
   ],
   collectCoverageFrom: [
     'components/**/*.{js,jsx,ts,tsx}',

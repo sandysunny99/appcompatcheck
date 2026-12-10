@@ -6,19 +6,63 @@
  */
 
 /**
- * Sanitize HTML to prevent XSS attacks
+ * Decode common HTML entities. Runs repeatedly so that double-encoded input
+ * such as `&amp;lt;script&amp;gt;` cannot survive as markup after one pass.
+ */
+function decodeHTMLEntities(input: string): string {
+  let current = input;
+  for (let i = 0; i < 5; i++) {
+    const next = current
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&quot;/gi, '"')
+      .replace(/&#x27;|&#39;/gi, "'")
+      .replace(/&#(\d+);/g, (_m, code) => String.fromCharCode(Number(code)))
+      .replace(/&#x([0-9a-f]+);/gi, (_m, code) => String.fromCharCode(parseInt(code, 16)))
+      .replace(/&amp;/gi, '&');
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+/**
+ * Sanitize untrusted text to prevent XSS attacks.
+ *
+ * Entities are decoded first and tags are stripped afterwards, so encoded
+ * markup cannot come back as live markup. Script-capable URL schemes and
+ * inline event handlers are removed, and any remaining angle brackets are
+ * escaped. The result is plain text that is safe to place in HTML.
  */
 export function sanitizeHTML(input: string): string {
   if (!input) return '';
-  
-  // Remove all HTML tags and decode HTML entities
-  return input
-    .replace(/<[^>]*>/g, '') // Remove HTML tags
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#x27;/g, "'")
-    .replace(/&amp;/g, '&');
+
+  let output = decodeHTMLEntities(input);
+  let previous: string;
+  do {
+    previous = output;
+    output = output
+      .replace(/<(script|style)[^>]*>[\s\S]*?<\/\1\s*>/gi, '') // Drop script/style blocks with their content
+      .replace(/<[^>]*>/g, '') // Strip remaining tags
+      .replace(/(javascript|vbscript|data)\s*:/gi, '') // Strip script-capable URL schemes
+      .replace(/\bon\w+\s*=/gi, ''); // Strip inline event handlers
+  } while (output !== previous);
+
+  return output.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * Remove template expressions (`${...}`, `{{...}}`, `{%...%}`, `<%...%>`)
+ * and then apply {@link sanitizeHTML}.
+ */
+export function preventXSS(input: string): string {
+  if (!input) return '';
+  const withoutTemplates = input
+    .replace(/\$\{[\s\S]*?\}/g, '')
+    .replace(/\{\{[\s\S]*?\}\}/g, '')
+    .replace(/\{%[\s\S]*?%\}/g, '')
+    .replace(/<%[\s\S]*?%>/g, '');
+  return sanitizeHTML(withoutTemplates);
 }
 
 /**
@@ -33,22 +77,48 @@ export function sanitizeSQL(input: string): string {
     .replace(/--/g, '') // Remove SQL comments
     .replace(/\/\*/g, '') // Remove block comment starts
     .replace(/\*\//g, '') // Remove block comment ends
+    .replace(/#/g, '') // Remove MySQL-style comments
     .trim();
 }
 
 /**
- * Sanitize file path to prevent directory traversal
+ * Alias of {@link sanitizeSQL}. This is defence in depth only: database
+ * access must use parameterized queries (Drizzle's query builder or the
+ * `sql` template tag), never string concatenation.
+ */
+export const preventSQLInjection = sanitizeSQL;
+
+/**
+ * Sanitize a user-supplied relative file path.
+ *
+ * Returns an empty string when the path is unsafe: it is absolute (Unix,
+ * Windows drive or UNC), contains a `..` segment after URL-decoding, or
+ * contains a null byte. Unsafe paths are rejected rather than repaired,
+ * because a repaired path can still point somewhere the caller did not mean.
+ * Safe paths are returned with forward slashes and no empty segments.
  */
 export function sanitizeFilePath(input: string): string {
   if (!input) return '';
-  
-  // Remove path traversal attempts
-  return input
-    .replace(/\.\./g, '') // Remove parent directory references
-    .replace(/[\/\\]+/g, '/') // Normalize slashes
-    .replace(/^\/+/, '') // Remove leading slashes
-    .trim();
+
+  let decoded = input;
+  try {
+    decoded = decodeURIComponent(input);
+  } catch {
+    return '';
+  }
+
+  if (decoded.includes('\0')) return '';
+
+  const normalized = decoded.trim().replace(/\\/g, '/');
+  if (normalized.startsWith('/')) return '';
+  if (/^[a-z]:/i.test(normalized)) return '';
+  if (normalized.includes('..')) return '';
+
+  return normalized.split('/').filter((segment) => segment && segment !== '.').join('/');
 }
+
+/** Alias of {@link sanitizeFilePath}. */
+export const preventPathTraversal = sanitizeFilePath;
 
 /**
  * Sanitize email address

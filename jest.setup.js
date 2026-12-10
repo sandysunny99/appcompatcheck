@@ -1,4 +1,4 @@
-import '@testing-library/jest-dom'
+// Jest suites here do not use DOM matchers, so @testing-library/jest-dom is not loaded.
 import { TextEncoder, TextDecoder } from 'util'
 import { webcrypto } from 'crypto'
 
@@ -139,19 +139,6 @@ jest.mock('jspdf', () => {
     }
   }))
 })
-
-// Mock Chart.js
-jest.mock('chart.js', () => ({
-  Chart: {
-    register: jest.fn(),
-  },
-  CategoryScale: {},
-  LinearScale: {},
-  BarElement: {},
-  Title: {},
-  Tooltip: {},
-  Legend: {},
-}))
 
 // Setup cleanup
 afterEach(() => {

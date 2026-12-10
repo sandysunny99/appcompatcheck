@@ -35,10 +35,17 @@ describe('Path Traversal Edge Cases', () => {
     });
   });
   
+  describe('Safe relative paths', () => {
+    it('should keep ordinary relative paths', () => {
+      expect(sanitizeFilePath('src/app/page.tsx')).toBe('src/app/page.tsx');
+      expect(sanitizeFilePath('reports\\2026\\summary.pdf')).toBe('reports/2026/summary.pdf');
+    });
+  });
+
   describe('Absolute Paths', () => {
     it('should reject absolute Unix paths', () => {
       const sanitized = sanitizeFilePath('/etc/passwd');
-      expect(sanitized).not.toStartWith('/');
+      expect(sanitized.startsWith('/')).toBe(false);
     });
     
     it('should reject absolute Windows paths', () => {

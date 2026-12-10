@@ -6,6 +6,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';
+import { preventSQLInjection } from '@/lib/security/input-validation';
 
 describe('Security Integration Tests', () => {
   describe('End-to-End Brute Force Protection', () => {
@@ -152,7 +153,7 @@ describe('Security Integration Tests', () => {
     
     it('should prevent SQL injection in all endpoints', async () => {
       const sqlPayload = "' OR '1'='1' --";
-      const sanitized = sqlPayload.replace(/['";]/g, '');
+      const sanitized = preventSQLInjection(sqlPayload);
       
       expect(sanitized).not.toContain("'");
       expect(sanitized).not.toContain('--');

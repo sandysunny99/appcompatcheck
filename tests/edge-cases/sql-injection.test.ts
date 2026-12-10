@@ -1,11 +1,17 @@
 /**
  * SQL Injection Edge Case Tests
  * 
- * Comprehensive test suite for 47+ SQL injection attack vectors
+ * Comprehensive test suite for 47+ SQL injection attack vectors.
+ *
+ * The primary defence is parameterized queries (Drizzle). preventSQLInjection
+ * is defence in depth: it removes the characters that let a value break out of
+ * a quoted literal or comment out the rest of a statement. It deliberately does
+ * NOT strip words such as OR, AND or SELECT, because that corrupts legitimate
+ * input ("Research and Development") and does not stop injection anyway.
  */
 
 import { describe, it, expect } from '@jest/globals';
-import { sanitizeInput, preventSQLInjection } from '@/lib/security/input-validation';
+import { preventSQLInjection } from '@/lib/security/input-validation';
 
 describe('SQL Injection Edge Cases', () => {
   const sqlInjectionPayloads = [
@@ -79,106 +85,73 @@ describe('SQL Injection Edge Cases', () => {
   ];
   
   describe('Basic SQL Injection Attempts', () => {
-    it.each(sqlInjectionPayloads)('should block SQL injection: %s', (payload) => {
-      const sanitized = sanitizeInput(payload);
-      
-      // Should not contain dangerous SQL keywords
-      expect(sanitized.toLowerCase()).not.toMatch(/(\bor\b|\band\b|\bunion\b|\bselect\b|\bdrop\b|\bdelete\b|\bupdate\b|\binsert\b)/i);
-      
-      // Should not contain comment markers
+    it.each(sqlInjectionPayloads)('should neutralise SQL injection: %s', (payload) => {
+      const sanitized = preventSQLInjection(decodeURIComponent(payload));
+
+      // No quote characters left to close a string literal
+      expect(sanitized).not.toMatch(/['"]/);
+      // No statement terminators for stacked queries
+      expect(sanitized).not.toContain(';');
+      // No comment markers to truncate the rest of a statement
       expect(sanitized).not.toMatch(/(--|#|\/\*)/);
     });
-    
+
     it('should sanitize SQL injection in login credentials', () => {
       const maliciousUsername = "admin' OR '1'='1' --";
       const sanitized = preventSQLInjection(maliciousUsername);
-      
+
       expect(sanitized).not.toContain('--');
       expect(sanitized).not.toContain("'");
     });
   });
-  
-  describe('Advanced SQL Injection Techniques', () => {
-    it('should block UNION-based injections', () => {
-      const payload = "1' UNION SELECT username,password FROM users--";
-      const sanitized = sanitizeInput(payload);
-      
-      expect(sanitized.toLowerCase()).not.toContain('union');
-      expect(sanitized.toLowerCase()).not.toContain('select');
-    });
-    
-    it('should block stacked queries', () => {
-      const payload = "1'; DROP TABLE users; --";
-      const sanitized = sanitizeInput(payload);
-      
-      expect(sanitized.toLowerCase()).not.toContain('drop');
-      expect(sanitized.toLowerCase()).not.toContain('table');
-    });
-    
-    it('should block time-based blind SQLi', () => {
-      const payload = "' OR SLEEP(5) --";
-      const sanitized = sanitizeInput(payload);
-      
-      expect(sanitized.toLowerCase()).not.toContain('sleep');
-      expect(sanitized.toLowerCase()).not.toContain('waitfor');
-    });
-  });
-  
+
   describe('Encoding-based Injections', () => {
-    it('should block URL-encoded injections', () => {
+    it('should neutralise URL-encoded injections after decoding', () => {
       const payload = "%27%20OR%20%271%27%3D%271%27%20--";
-      const decoded = decodeURIComponent(payload);
-      const sanitized = sanitizeInput(decoded);
-      
-      expect(sanitized).not.toMatch(/(--|'|or)/i);
+      const sanitized = preventSQLInjection(decodeURIComponent(payload));
+
+      expect(sanitized).not.toMatch(/(--|')/);
     });
-    
-    it('should block hex-encoded injections', () => {
+
+    it('should handle hex-encoded injections', () => {
       const payload = "0x27204f52203127"; // ' OR 1' in hex
-      const sanitized = sanitizeInput(payload);
-      
-      // Should handle hex encoding
-      expect(sanitized).toBeDefined();
+      const sanitized = preventSQLInjection(payload);
+
+      expect(sanitized).toBe(payload); // Plain hex digits carry no quote or comment
     });
   });
-  
+
   describe('Parameterized Query Protection', () => {
     it('should use parameterized queries instead of string concatenation', () => {
-      // This is a code pattern test
-      // Ensure your ORM/query builder uses prepared statements
       const userId = "1' OR '1'='1' --";
-      
-      // Mock database query with parameterized approach
+
       const query = 'SELECT * FROM users WHERE id = $1';
       const params = [userId];
-      
-      // Parameterized queries automatically escape
+
       expect(query).not.toContain(userId);
       expect(params[0]).toBe(userId); // Stored as parameter
     });
   });
-  
+
   describe('Edge Cases', () => {
+    it('should keep ordinary words that look like SQL keywords', () => {
+      expect(preventSQLInjection('Research and Development')).toBe('Research and Development');
+      expect(preventSQLInjection('Select Comfort or Union Pacific')).toBe('Select Comfort or Union Pacific');
+    });
+
     it('should handle multiple injection attempts in one input', () => {
       const payload = "' OR 1=1-- AND DROP TABLE users--";
-      const sanitized = sanitizeInput(payload);
-      
-      expect(sanitized.toLowerCase()).not.toMatch(/(or|and|drop)/i);
+      const sanitized = preventSQLInjection(payload);
+
+      expect(sanitized).not.toMatch(/(--|')/);
     });
-    
+
     it('should handle very long injection payloads', () => {
       const longPayload = "' OR '1'='1' --".repeat(100);
-      const sanitized = sanitizeInput(longPayload);
-      
-      expect(sanitized).toBeDefined();
+      const sanitized = preventSQLInjection(longPayload);
+
       expect(sanitized.length).toBeLessThan(longPayload.length);
-    });
-    
-    it('should handle injection with special characters', () => {
-      const payload = "'; SELECT * FROM users WHERE email LIKE '%@%'; --";
-      const sanitized = sanitizeInput(payload);
-      
-      expect(sanitized.toLowerCase()).not.toContain('select');
+      expect(sanitized).not.toMatch(/(--|')/);
     });
   });
 });

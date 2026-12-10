@@ -82,8 +82,9 @@ describe('Rate Limiting Edge Cases', () => {
       // Should be blocked
       expect(limiter.checkLimit(identifier).allowed).toBe(false);
       
-      // Wait for window to expire
-      await new Promise(resolve => setTimeout(resolve, 1100));
+      // The request over the limit starts a 2 s block, which outlasts the
+      // 1 s window. Wait for both the window and the block to expire.
+      await new Promise(resolve => setTimeout(resolve, 2100));
       
       // Should allow new requests
       const result = limiter.checkLimit(identifier);
