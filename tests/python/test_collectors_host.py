@@ -86,7 +86,7 @@ def test_process_cpu_from_cpu_time_delta(monkeypatch: pytest.MonkeyPatch) -> Non
         ]
 
     monkeypatch.setattr(processes.psutil, "process_iter", fake_iter)
-    monkeypatch.setattr(processes.time, "monotonic", lambda: state["clock"])
+    monkeypatch.setattr(processes.time, "perf_counter", lambda: state["clock"])
     sampler = processes.ProcessSampler()
     first = sampler.sample()
     assert [r["pid"] for r in first] == [7]  # unreadable memory is skipped

@@ -35,14 +35,16 @@ class ProcessSampler:
     (the same definition psutil's ``cpu_percent`` uses: 100 = one full core).
     A process seen for the first time, or whose CPU time could not be read,
     has ``cpu_percent`` None rather than an invented 0. Previous CPU times
-    are keyed by (pid, create_time) so a reused PID is not mixed up."""
+    are keyed by (pid, create_time) so a reused PID is not mixed up.
+    Elapsed time uses ``perf_counter``: on Windows ``monotonic`` ticks about
+    every 15.6 ms, so two quick samples could see zero elapsed time."""
 
     def __init__(self) -> None:
         self._previous: dict[tuple[int, float | None], float] = {}
         self._previous_at: float | None = None
 
     def sample(self, limit: int = 50) -> list[dict[str, Any]]:
-        now = time.monotonic()
+        now = time.perf_counter()
         elapsed = now - self._previous_at if self._previous_at is not None else None
         current: dict[tuple[int, float | None], float] = {}
         rows: list[dict[str, Any]] = []

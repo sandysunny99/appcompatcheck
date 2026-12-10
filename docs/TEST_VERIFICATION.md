@@ -41,7 +41,7 @@ non-administrator PowerShell, Python 3.14.7 via uv 0.12.5.
 | events | OK, 1,122 ms |
 | installed_apps | OK, 807 ms |
 | metrics | OK, 18 ms |
-| processes | OK, 11,174 ms; 7,164 ms after the single-pass change (#3); status and threads then dropped on Windows, not yet re-measured |
+| processes | OK, 11,174 ms; 7,164 ms after the single-pass change (#3); 1,754 ms after status and thread count were dropped on Windows (#5) |
 | retention | OK, 4 ms |
 | services | OK, 724 ms |
 | system_profile | OK, 1,523 ms |
