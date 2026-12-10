@@ -12,6 +12,7 @@ import json
 import shutil
 import subprocess
 import sys
+import time
 from typing import Any
 
 from appcompat.collector.windows import WindowsOnlyError
@@ -19,6 +20,26 @@ from appcompat.collector.windows import WindowsOnlyError
 
 class PowerShellError(RuntimeError):
     pass
+
+
+# Windows NTSTATUS codes that mean the PowerShell process never started its
+# work. STATUS_DLL_INIT_FAILED is seen intermittently when Windows cannot
+# initialise a new console process (for example under desktop-heap pressure);
+# one later attempt usually succeeds.
+STATUS_DLL_INIT_FAILED = 0xC0000142
+TRANSIENT_START_FAILURES = {STATUS_DLL_INIT_FAILED}
+RETRY_DELAY_SECONDS = 2.0
+_KNOWN_STATUS = {STATUS_DLL_INIT_FAILED: "PowerShell could not start (0xC0000142, STATUS_DLL_INIT_FAILED)"}
+
+
+def describe_exit_code(code: int) -> str:
+    """Readable text for a process exit code; NTSTATUS values as hex."""
+    unsigned = code & 0xFFFFFFFF
+    if unsigned in _KNOWN_STATUS:
+        return _KNOWN_STATUS[unsigned]
+    if unsigned >= 0xC0000000:
+        return f"PowerShell ended with status 0x{unsigned:08X}"
+    return f"PowerShell exit code {code}"
 
 
 def _executable() -> str:
@@ -32,7 +53,17 @@ def _executable() -> str:
 def run_json(script: str, timeout: float = 60.0) -> list[dict[str, Any]]:
     if sys.platform != "win32":
         raise WindowsOnlyError("PowerShell/CIM queries run on Windows only")
-    completed = subprocess.run(  # noqa: S603 - fixed executable and constant script, no shell
+    completed = _run(script, timeout)
+    if (completed.returncode & 0xFFFFFFFF) in TRANSIENT_START_FAILURES:
+        time.sleep(RETRY_DELAY_SECONDS)
+        completed = _run(script, timeout)
+    if completed.returncode != 0:
+        raise PowerShellError(completed.stderr.strip()[:500] or describe_exit_code(completed.returncode))
+    return parse_json_rows(completed.stdout)
+
+
+def _run(script: str, timeout: float) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed executable and constant script, no shell
         [_executable(), "-NoProfile", "-NonInteractive", "-Command", script],
         capture_output=True,
         text=True,
@@ -41,9 +72,6 @@ def run_json(script: str, timeout: float = 60.0) -> list[dict[str, Any]]:
         timeout=timeout,
         check=False,
     )
-    if completed.returncode != 0:
-        raise PowerShellError(completed.stderr.strip()[:500] or f"exit code {completed.returncode}")
-    return parse_json_rows(completed.stdout)
 
 
 def parse_json_rows(output: str) -> list[dict[str, Any]]:

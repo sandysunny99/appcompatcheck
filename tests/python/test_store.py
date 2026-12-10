@@ -68,3 +68,28 @@ def test_audit_log(store: Store) -> None:
     [entry] = store.audit_entries()
     assert entry["actor"] == "mcp"
     assert entry["detail"] == {"limit": 5}
+
+
+def test_event_summary_counts_every_stored_event_not_a_page(store: Store) -> None:
+    def event(n: int, provider: str, event_id: int, level: str = "error") -> dict[str, object]:
+        return {
+            "log": "System",
+            "record_id": n,
+            "event_id": event_id,
+            "provider": provider,
+            "level": level,
+            "category": "system_error",
+            "time_created": 1000.0 + n,
+            "subject": None,
+            "message": "",
+        }
+
+    store.add_events([event(n, "Example-A", 20) for n in range(250)])
+    store.add_events([event(1000 + n, "Example-B", 7, "critical") for n in range(3)])
+    assert len(store.events(0)) == 200  # the page is capped
+    summary = store.event_summary(0)
+    assert summary["total"] == 253
+    assert summary["critical"] == 3
+    assert [(g["provider"], g["count"]) for g in summary["top"]] == [("Example-A", 250), ("Example-B", 3)]
+    assert store.event_summary(0, "app_crash")["total"] == 0
+    assert store.event_summary(5000)["total"] == 0

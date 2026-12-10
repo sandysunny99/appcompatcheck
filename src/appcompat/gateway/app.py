@@ -159,6 +159,13 @@ def create_app(
     ) -> dict[str, Any]:
         return {"data": store.events(time.time() - days * 86400, category, limit)}
 
+    @app.get("/api/events/summary")
+    def system_event_summary(
+        days: Annotated[int, Query(ge=1, le=90)] = 7,
+        category: Annotated[str | None, Query(pattern=r"^[a-z_]{1,40}$")] = None,
+    ) -> dict[str, Any]:
+        return {"data": store.event_summary(time.time() - days * 86400, category)}
+
     @app.get("/api/snapshots/{kind}")
     def snapshot_history(kind: str, limit: Annotated[int, Query(ge=1, le=200)] = 20) -> dict[str, Any]:
         if kind not in SNAPSHOT_KINDS:

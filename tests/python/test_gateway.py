@@ -126,6 +126,13 @@ def test_compare_snapshots(client: TestClient, store: Store) -> None:
 def test_query_bounds(client: TestClient) -> None:
     assert client.get("/api/metrics", params={"minutes": 0}, headers=AUTH).status_code == 422
     assert client.get("/api/events", params={"category": "x;drop"}, headers=AUTH).status_code == 422
+    assert client.get("/api/events/summary", params={"days": 0}, headers=AUTH).status_code == 422
+    assert client.get("/api/events/summary", headers={}).status_code == 401
+    assert client.get("/api/events/summary", headers=AUTH).json()["data"] == {
+        "total": 0,
+        "critical": 0,
+        "top": [],
+    }
 
 
 def test_run_collection_without_collector(client: TestClient) -> None:

@@ -259,3 +259,35 @@ def test_kernel_driver_paths_and_normalisation() -> None:
     system = kd.normalize_driver("ACPI", {"Type": 1, "Start": 0}, root, {"present": True})
     assert system is not None and system["location"] == "system_drivers" and system["start_type"] == "boot"
     assert kd.normalize_driver("svc", {"Type": 16}, root, None) is None  # Win32 services are not drivers
+
+
+def test_powershell_start_failure_is_retried_once_and_described(monkeypatch: pytest.MonkeyPatch) -> None:
+    import subprocess
+
+    from appcompat.collector.windows import powershell
+
+    calls: list[int] = []
+    codes = [3221225794, 0]  # 0xC0000142 as Windows reports it, then success
+
+    def fake_run(script: str, timeout: float) -> subprocess.CompletedProcess[str]:
+        calls.append(1)
+        return subprocess.CompletedProcess([], codes[len(calls) - 1], stdout='[{"a": 1}]', stderr="")
+
+    monkeypatch.setattr(powershell.sys, "platform", "win32")
+    monkeypatch.setattr(powershell, "_run", fake_run)
+    monkeypatch.setattr(powershell.time, "sleep", lambda _s: None)
+    assert powershell.run_json("Get-Example") == [{"a": 1}]
+    assert len(calls) == 2
+
+    calls.clear()
+    codes[:] = [3221225794, 3221225794]
+    with pytest.raises(PowerShellError, match=r"0xC0000142, STATUS_DLL_INIT_FAILED"):
+        powershell.run_json("Get-Example")
+    assert len(calls) == 2  # one retry only
+
+    assert (
+        powershell.describe_exit_code(-1073741502)
+        == "PowerShell could not start (0xC0000142, STATUS_DLL_INIT_FAILED)"
+    )
+    assert powershell.describe_exit_code(3221225477) == "PowerShell ended with status 0xC0000005"
+    assert powershell.describe_exit_code(1) == "PowerShell exit code 1"

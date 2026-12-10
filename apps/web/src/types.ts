@@ -139,6 +139,13 @@ export interface Service {
   depends_on?: string[] | null;
 }
 
+export interface EventSummary {
+  /** Every stored event in the period, not a page of them. */
+  total: number;
+  critical: number;
+  top: { provider: string; event_id: number; category: string; count: number; last: number }[];
+}
+
 export interface SystemEvent {
   id: number;
   log: string;

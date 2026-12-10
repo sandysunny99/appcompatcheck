@@ -81,3 +81,15 @@ inventory is copied into this repository.
 - **Fix:** a new read-only `kernel_drivers` source reads `HKLM\SYSTEM\CurrentControlSet\Services` (Type 1 or 2) and the version resource of each driver file. Only the file name and a folder category are stored, not the full path. New page "Kernel drivers", API `/api/kernel-drivers`, MCP tool `get_kernel_drivers`, and snapshot comparison.
 - **Tests:** `test_kernel_driver_paths_and_normalisation`, `test_kernel_drivers` (Windows runner).
 
+
+## ISS-12: incident totals were the size of a page
+- **Root cause:** the Command Center and the Incidents "Most frequent" table counted the events returned by `/api/events`. That endpoint returns at most 200, so on the owner's laptop the card showed "200" and the frequency table only covered the latest 200 events.
+- **Fix:** new `GET /api/events/summary` (`Store.event_summary`) counts every stored event in the period in SQL, with the critical count and the top provider/event-id pairs. The Command Center and Incidents use it. The Incidents page says when its timeline shows only the latest events. When the event log has never been collected, the card says so instead of "No incidents recorded".
+- **Tests:** `test_event_summary_counts_every_stored_event_not_a_page`, gateway bounds and auth in `test_query_bounds`, and the web test "command center shows the true incident total".
+
+## ISS-13: event collection failed with exit code 3221225794
+- **Seen on:** the owner's laptop, where the `events` source showed "exit code 3221225794" five minutes after a successful run.
+- **Root cause:** 3221225794 is 0xC0000142, STATUS_DLL_INIT_FAILED. Windows could not initialise the new `powershell.exe` process, so it never ran the query. This is a known intermittent Windows condition for new console processes, for example under desktop-heap pressure after a long uptime. It is not a problem with the query.
+- **Fix:** `run_json` retries once after 2 seconds when PowerShell fails to start with this status, and reports exit codes as readable text with NTSTATUS values in hex. This applies to every PowerShell-based source (events, CIM, AppX).
+- **Tests:** `test_powershell_start_failure_is_retried_once_and_described`.
+- **Open:** if the failure persists after a retry, the next step is to read the event log through the Windows API instead of starting PowerShell.
