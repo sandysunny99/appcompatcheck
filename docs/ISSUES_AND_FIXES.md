@@ -93,3 +93,13 @@ inventory is copied into this repository.
 - **Fix:** `run_json` retries once after 2 seconds when PowerShell fails to start with this status, and reports exit codes as readable text with NTSTATUS values in hex. This applies to every PowerShell-based source (events, CIM, AppX).
 - **Tests:** `test_powershell_start_failure_is_retried_once_and_described`.
 - **Open:** if the failure persists after a retry, the next step is to read the event log through the Windows API instead of starting PowerShell.
+
+## ISS-14: stop-collector left the collector running
+- **Seen on:** the owner's laptop. After an update, the dashboard showed "Not Found" because an older collector, started at 14:20, still held port 8765. Each new start failed to listen, and the browser kept reaching the old process.
+- **Root cause:** the process tree is `powershell -> uv -> appcompat`. `stop-collector.ps1` stopped only the window and its direct children, so the `appcompat` process was orphaned.
+- **Fix:**
+  - `stop-collector.ps1` stops the whole tree (`taskkill /T`).
+  - `start-collector.ps1` refuses to start when port 8765 is already in use and names the process holding it.
+  - The gateway reports `api_level` in `/api/status`. The dashboard warns when the running collector is older than the dashboard files.
+- **Tests:** a new CI step on the Windows runner starts the collector, waits for `/api/health`, stops it, and fails if any `appcompat` process or listener on 8765 remains. Plus the web test "warns when the running collector is older than the dashboard".
+

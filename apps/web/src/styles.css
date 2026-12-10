@@ -176,3 +176,10 @@ kbd { font-family: 'IBM Plex Mono', 'Cascadia Mono', ui-monospace, monospace; fo
 .cc-state.review::before { background: var(--review); }
 .cc-state.error::before { background: var(--error); }
 .cc-state.info::before { background: var(--info); }
+
+/* Charts (uPlot) */
+.time-chart { width: 100%; min-height: 160px; }
+.time-chart .u-legend { color: var(--text-2); font-size: 12px; }
+.time-chart .u-legend th { background: none; }
+.time-chart .u-legend td, .time-chart .u-legend th { border: none; padding: 2px 6px; }
+.time-chart .u-select { background: rgba(230, 155, 101, 0.12); }

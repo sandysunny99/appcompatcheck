@@ -5,6 +5,7 @@ import type {
   AuditEntry,
   CompatibilityReport,
   EventSummary,
+  MetricHistory,
   MetricSample,
   SnapshotDiff,
   SnapshotMeta,
@@ -39,9 +40,7 @@ export class LocalApiSource implements DataSource {
   services = () => this.get<Awaited<ReturnType<DataSource['services']>>>('/api/services');
 
   apps = (query?: string) =>
-    this.get<Awaited<ReturnType<DataSource['apps']>>>(
-      `/api/apps${query ? `?q=${encodeURIComponent(query)}` : ''}`,
-    );
+    this.get<Awaited<ReturnType<DataSource['apps']>>>(`/api/apps${query ? `?q=${encodeURIComponent(query)}` : ''}`);
 
   events = async (days: number, category?: string) => {
     const params = new URLSearchParams({ days: String(days) });
@@ -54,6 +53,12 @@ export class LocalApiSource implements DataSource {
     return (await this.get<{ data: EventSummary }>(`/api/events/summary?${params.toString()}`)).data;
   };
 
+  metricHistory = async (minutes: number, buckets = 300) =>
+    (
+      await this.get<{ data: MetricHistory }>(
+        `/api/metrics/history?minutes=${String(minutes)}&buckets=${String(buckets)}`,
+      )
+    ).data;
   metrics = async (minutes: number) =>
     (await this.get<{ data: MetricSample[] }>(`/api/metrics?minutes=${minutes}`)).data;
 
@@ -61,11 +66,8 @@ export class LocalApiSource implements DataSource {
     (await this.get<{ data: SnapshotMeta[] }>(`/api/snapshots/${encodeURIComponent(kind)}`)).data;
 
   compare = async (kind: string, before: number, after: number) =>
-    (
-      await this.get<{ data: SnapshotDiff }>(
-        `/api/compare/${encodeURIComponent(kind)}?before=${before}&after=${after}`,
-      )
-    ).data;
+    (await this.get<{ data: SnapshotDiff }>(`/api/compare/${encodeURIComponent(kind)}?before=${before}&after=${after}`))
+      .data;
 
   compatibility = async () => (await this.get<{ data: CompatibilityReport }>('/api/compatibility')).data;
   audit = async () => (await this.get<{ data: AuditEntry[] }>('/api/audit')).data;

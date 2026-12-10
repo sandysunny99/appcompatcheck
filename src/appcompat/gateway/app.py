@@ -22,6 +22,10 @@ from appcompat.engine.diff import COMPARABLE_KINDS, diff_snapshots, partial_sour
 from appcompat.gateway.security import LocalTrustMiddleware, allowed_hosts, allowed_origins
 from appcompat.storage.store import Store
 
+# Raised whenever the dashboard starts using a new endpoint, so a dashboard
+# served by an older, still-running gateway can say so instead of failing.
+API_LEVEL = 3
+
 SNAPSHOT_KINDS = ("system_profile", "processes", "installed_apps", "drivers", "kernel_drivers", "services")
 STREAM_POLL_SECONDS = 1.0
 STREAM_HEARTBEAT_SECONDS = 15.0
@@ -76,6 +80,7 @@ def create_app(
         latest = store.latest_metric()
         return {
             "version": __version__,
+            "api_level": API_LEVEL,
             "gateway_platform": sys.platform,
             "collector_running": collector is not None,
             "tasks": store.collector_state(),
@@ -128,6 +133,14 @@ def create_app(
     @app.get("/api/metrics")
     def metrics(minutes: Annotated[int, Query(ge=1, le=7 * 24 * 60)] = 60) -> dict[str, Any]:
         return {"data": store.metrics_since(time.time() - minutes * 60)}
+
+    @app.get("/api/metrics/history")
+    def metric_history(
+        minutes: Annotated[int, Query(ge=5, le=30 * 24 * 60)] = 60,
+        buckets: Annotated[int, Query(ge=10, le=1000)] = 300,
+    ) -> dict[str, Any]:
+        now = time.time()
+        return {"data": store.metric_history(now - minutes * 60, now, buckets)}
 
     @app.get("/api/metrics/stream")
     async def metrics_stream() -> StreamingResponse:

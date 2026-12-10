@@ -15,12 +15,14 @@ including transitive dependencies, are pinned in `uv.lock` and
 | [Pydantic](https://github.com/pydantic/pydantic) | 2.14.4 | MIT | Configuration and rule validation |
 | [psutil](https://github.com/giampaolo/psutil) | 7.2.2 | BSD-3-Clause | CPU, memory, disk, network, processes, services |
 | [MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk) | 2.3.0 | MIT | Read-only MCP server |
+| [pywin32](https://github.com/mhammond/pywin32) | 311 (Windows only) | PSF-2.0 | Driver file version resources |
 
 ## Runtime (dashboard)
 
 | Package | Version | License |
 | --- | --- | --- |
 | [React, React DOM](https://github.com/facebook/react) | 19.3.1 | MIT |
+| [uPlot](https://github.com/leeoniya/uPlot) | 1.6.32 | MIT |
 
 ## Development and CI only (not shipped)
 

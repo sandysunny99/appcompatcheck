@@ -4,6 +4,7 @@ import type {
   Driver,
   EventSummary,
   KernelDriver,
+  MetricHistory,
   InstalledApp,
   MetricSample,
   ProcessRow,
@@ -32,6 +33,7 @@ export interface DataSource {
   events(days: number, category?: string): Promise<SystemEvent[]>;
   eventSummary(days: number, category?: string): Promise<EventSummary>;
   metrics(minutes: number): Promise<MetricSample[]>;
+  metricHistory(minutes: number, buckets?: number): Promise<MetricHistory>;
   streamMetrics(onSample: (sample: MetricSample) => void, signal: AbortSignal): Promise<void>;
   snapshotHistory(kind: string): Promise<SnapshotMeta[]>;
   compare(kind: string, before: number, after: number): Promise<SnapshotDiff>;

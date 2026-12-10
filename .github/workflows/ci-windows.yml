@@ -37,3 +37,19 @@ jobs:
       - name: Collect once and verify every source
         shell: pwsh
         run: ./scripts/windows/verify-collector.ps1 -DataDir "$env:RUNNER_TEMP\appcompat-data"
+      - name: Start and stop scripts leave no collector running
+        shell: pwsh
+        run: |
+          $data = "$env:RUNNER_TEMP\appcompat-lifecycle"
+          ./scripts/windows/start-collector.ps1 -DataDir $data
+          $up = $false
+          foreach ($i in 1..60) {
+            try { Invoke-RestMethod http://127.0.0.1:8765/api/health | Out-Null; $up = $true; break } catch { Start-Sleep -Seconds 2 }
+          }
+          if (-not $up) { throw 'Gateway did not answer within 120 s' }
+          ./scripts/windows/stop-collector.ps1 -DataDir $data
+          Start-Sleep -Seconds 3
+          $left = Get-Process appcompat -ErrorAction SilentlyContinue
+          if ($left) { throw "appcompat still running after stop: $($left.Id -join ', ')" }
+          if (Get-NetTCPConnection -LocalPort 8765 -State Listen -ErrorAction SilentlyContinue) { throw 'Port 8765 still in use after stop' }
+          Write-Host 'Start and stop OK.'

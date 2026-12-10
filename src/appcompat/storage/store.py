@@ -76,6 +76,29 @@ class Store:
             ).fetchall()
         return [dict(r) for r in rows]
 
+    def metric_history(self, since: float, until: float, buckets: int) -> dict[str, Any]:
+        """Samples between ``since`` and ``until`` averaged into ``buckets`` equal
+        time buckets (CPU and memory also keep the bucket maximum). Buckets with
+        no samples are left out, so gaps stay gaps; every stored sample counts."""
+        width = max((until - since) / max(buckets, 1), 1.0)
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT CAST((ts - ?) / ? AS INTEGER) AS bucket, COUNT(*) AS samples,"
+                " AVG(cpu_percent) AS cpu_avg, MAX(cpu_percent) AS cpu_max,"
+                " AVG(memory_percent) AS memory_avg, MAX(memory_percent) AS memory_max,"
+                " AVG(disk_read_bps) AS disk_read_bps, AVG(disk_write_bps) AS disk_write_bps,"
+                " AVG(net_recv_bps) AS net_recv_bps, AVG(net_sent_bps) AS net_sent_bps,"
+                " MAX(platform) AS platform"
+                " FROM metric_samples WHERE ts > ? AND ts <= ? GROUP BY bucket ORDER BY bucket",
+                (since, width, since, until),
+            ).fetchall()
+        points = []
+        for row in rows:
+            point = dict(row)
+            point["ts"] = since + point.pop("bucket") * width
+            points.append(point)
+        return {"since": since, "until": until, "bucket_seconds": width, "points": points}
+
     def latest_metric(self) -> dict[str, Any] | None:
         with self._connect() as conn:
             row = conn.execute("SELECT * FROM metric_samples ORDER BY ts DESC LIMIT 1").fetchone()
