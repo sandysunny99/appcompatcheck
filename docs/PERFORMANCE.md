@@ -58,8 +58,38 @@ and nothing is sent anywhere unless the user pastes it.
 
 ### Sandeep's laptop
 
-Not measured yet. Results go here only after they come from **Copy report**
-on the laptop, with the date and the app version.
+Measured on 2026-12-10 with **Copy report** on main at `b3c53eb`. Setup:
+Windows 11, Chrome 158, Intel integrated graphics (Direct3D 11 through
+ANGLE), a 1536 × 864 screen at 125 % scaling (device pixel ratio 1.25),
+Balanced quality, and the real endpoint data.
+
+| View | Objects | Frames/s | Median | 95th pct | Slowest | Frames over 50 ms |
+| --- | --- | --- | --- | --- | --- | --- |
+| Endpoint twin | 14 blocks | 61 | 16.6 ms | 17.3 ms | 17.8 ms | 0 of 120 |
+| Knowledge network | 664 nodes | 24 | 49.5 ms | 50.5 ms | 66.8 ms | 30 of 120 |
+
+- **Twin:** it keeps up with the screen's refresh rate (about 60 Hz).
+- **Network:** most frames take about three refresh intervals, so turning
+  the view looks choppy at this size. The cause is not measured yet. A
+  likely factor is that every node, link and arrow is drawn as its own
+  object, about 2,000 per frame. The next step is a measurement on Low,
+  which turns the 726 link arrows off and lowers the pixel ratio to 1.
+
+Gateway response time, from two runs of 5 requests per endpoint (medians
+per run, with the slowest single request):
+
+| Request | Median | Slowest |
+| --- | --- | --- |
+| Status | 66–72 ms | 111 ms |
+| System profile | 25 ms | 26 ms |
+| Applications | 27–28 ms | 47 ms |
+| Processes | 22–25 ms | 29 ms |
+| Services | 28 ms | 32 ms |
+| Compatibility | 77 ms | 151 ms |
+
+Compatibility evaluates every loaded rule on each request, and Status reads
+the health of every source, so these two are the slowest. Collector run times
+per source are on the Collector diagnostics page and are not repeated here.
 
 ### Development check (not laptop data)
 
