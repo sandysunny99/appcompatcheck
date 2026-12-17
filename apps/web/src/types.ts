@@ -134,7 +134,7 @@ export interface SystemProfile {
     };
   };
   cpu: { model: string | null; physical_cores: number | null; logical_cores: number | null; max_mhz: number | null };
-  memory: { total_bytes: number; swap_total_bytes: number };
+  memory: { total_bytes: number; swap_total_bytes: number | null };
   boot_time: number;
   disks: Disk[];
   gpus?: { name: string | null; driver_version: string | null; driver_date: string | null }[];
