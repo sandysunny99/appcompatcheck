@@ -83,17 +83,19 @@ class Store:
         """Samples between ``since`` and ``until`` averaged into ``buckets`` equal
         time buckets (CPU and memory also keep the bucket maximum). Buckets with
         no samples are left out, so gaps stay gaps; every stored sample counts."""
-        width = max((until - since) / max(buckets, 1), 1.0)
+        buckets = max(buckets, 1)
+        width = max((until - since) / buckets, 1.0)
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT CAST((ts - ?) / ? AS INTEGER) AS bucket, COUNT(*) AS samples,"
+                # The endpoint is inclusive. Fold it into the last bucket.
+                "SELECT MIN(CAST((ts - ?) / ? AS INTEGER), ?) AS bucket, COUNT(*) AS samples,"
                 " AVG(cpu_percent) AS cpu_avg, MAX(cpu_percent) AS cpu_max,"
                 " AVG(memory_percent) AS memory_avg, MAX(memory_percent) AS memory_max,"
                 " AVG(disk_read_bps) AS disk_read_bps, AVG(disk_write_bps) AS disk_write_bps,"
                 " AVG(net_recv_bps) AS net_recv_bps, AVG(net_sent_bps) AS net_sent_bps,"
                 " MAX(platform) AS platform"
                 " FROM metric_samples WHERE ts > ? AND ts <= ? GROUP BY bucket ORDER BY bucket",
-                (since, width, since, until),
+                (since, width, buckets - 1, since, until),
             ).fetchall()
         points = []
         for row in rows:
@@ -122,18 +124,23 @@ class Store:
         collected_at: float,
         missing: Sequence[str] = (),
     ) -> bool:
-        """Store a snapshot. Returns False when it equals the latest one of its kind."""
+        """Deduplicate only when payload, provenance and collection gaps all match."""
         body = _canonical(items)
         digest = hashlib.sha256(body.encode("utf-8")).hexdigest()
         count = len(items) if isinstance(items, list) else 1
+        gaps = json.dumps(list(missing))
         with self._connect() as conn:
+            # Serialize the read and write across concurrent collector instances.
+            conn.execute("BEGIN IMMEDIATE")
             latest = conn.execute(
-                "SELECT id, sha256 FROM snapshots WHERE kind = ? ORDER BY collected_at DESC, id DESC LIMIT 1",
+                "SELECT id, sha256, platform, source, missing FROM snapshots WHERE kind = ?"
+                " ORDER BY collected_at DESC, id DESC LIMIT 1",
                 (kind,),
             ).fetchone()
-            if latest and latest["sha256"] == digest:
+            if latest and latest[1:] == (digest, platform, source, gaps):
                 conn.execute(
-                    "UPDATE snapshots SET last_seen_at = ? WHERE id = ?", (collected_at, latest["id"])
+                    "UPDATE snapshots SET last_seen_at = MAX(last_seen_at, ?) WHERE id = ?",
+                    (collected_at, latest["id"]),
                 )
                 return False
             conn.execute(
@@ -148,7 +155,7 @@ class Store:
                     digest,
                     count,
                     body,
-                    json.dumps(list(missing)),
+                    gaps,
                 ),
             )
             return True

@@ -20,6 +20,12 @@ from appcompat.collector.windows import registry
 def collect_system_profile() -> tuple[dict[str, Any], list[str]]:
     missing: list[str] = []
     uname = platform.uname()
+    try:
+        swap_total: int | None = psutil.swap_memory().total
+    except (OSError, RuntimeError, psutil.Error):
+        # Windows can deny the PDH counter even when physical memory is available.
+        swap_total = None
+        missing.append("memory.swap_total_bytes")
     profile: dict[str, Any] = {
         "platform": sys.platform,
         "hostname": socket.gethostname(),
@@ -36,7 +42,7 @@ def collect_system_profile() -> tuple[dict[str, Any], list[str]]:
         },
         "memory": {
             "total_bytes": psutil.virtual_memory().total,
-            "swap_total_bytes": psutil.swap_memory().total,
+            "swap_total_bytes": swap_total,
         },
         "boot_time": psutil.boot_time(),
         "disks": _disks(missing),

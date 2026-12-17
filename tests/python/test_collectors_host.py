@@ -24,6 +24,17 @@ def test_system_profile_reports_real_platform() -> None:
     assert ("windows" in profile["os"]) == (sys.platform == "win32")
 
 
+def test_unavailable_swap_counter_preserves_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    def unavailable() -> None:
+        raise RuntimeError("Performance counters disabled")
+
+    monkeypatch.setattr("appcompat.collector.system.psutil.swap_memory", unavailable)
+    profile, missing = collect_system_profile()
+    assert profile["memory"]["total_bytes"] > 0
+    assert profile["memory"]["swap_total_bytes"] is None
+    assert "memory.swap_total_bytes" in missing
+
+
 def test_first_metric_sample_has_no_invented_rates() -> None:
     sampler = MetricSampler()
     first = sampler.sample()

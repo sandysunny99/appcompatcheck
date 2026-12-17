@@ -13,6 +13,24 @@ def test_schema_version_set(store: Store) -> None:
     conn.close()
 
 
+def test_history_inclusive_end_stays_in_final_bucket(store: Store) -> None:
+    for ts in (0, 1, 10, 19, 20, 21):
+        store.add_metric({"ts": ts, "platform": "win32", "cpu_percent": ts})
+    points = store.metric_history(0, 20, 2)["points"]
+    assert [(p["ts"], p["samples"], p["cpu_max"]) for p in points] == [(0, 1, 1), (10, 3, 20)]
+
+
+def test_identical_payload_tracks_collection_quality_and_source(store: Store) -> None:
+    store.save_snapshot("drivers", [], platform="win32", source="cim", collected_at=10, missing=["version"])
+    assert store.save_snapshot("drivers", [], platform="win32", source="cim", collected_at=20)
+    latest = store.latest_snapshot("drivers")
+    assert latest is not None and latest["missing"] == []
+    assert store.save_snapshot("drivers", [], platform="win32", source="registry", collected_at=30)
+    assert not store.save_snapshot("drivers", [], platform="win32", source="registry", collected_at=28)
+    latest = store.latest_snapshot("drivers")
+    assert latest is not None and latest["source"] == "registry" and latest["last_seen_at"] == 30
+
+
 def test_identical_snapshot_only_updates_last_seen(store: Store) -> None:
     items = [{"id": "a", "name": "App", "version": "1.0"}]
     assert store.save_snapshot("installed_apps", items, platform="win32", source="test", collected_at=100.0)
